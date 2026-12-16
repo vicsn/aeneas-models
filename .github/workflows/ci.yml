@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  differential:
+    name: Differential tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Models forbid unsafe code
+        run: |
+          for model in models/*/; do
+            grep -q '#!\[forbid(unsafe_code)\]' "$model/src/lib.rs" || { echo "$model lacks #![forbid(unsafe_code)]"; exit 1; }
+          done
+      - name: Run the models against the real crates
+        run: cd differential && cargo test
+
+  translate:
+    name: Translate with Charon
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: vicsn/charon
+          ref: rust-models
+          path: charon
+          submodules: recursive
+      - name: Install the toolchain of Charon
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' charon/rust-toolchain)
+          rustup toolchain install "$channel" --profile minimal -c rustc-dev,llvm-tools,rust-src
+      - uses: actions/cache@v4
+        with:
+          path: charon/charon/target
+          key: charon-${{ hashFiles('charon/charon/Cargo.lock', 'charon/rust-toolchain') }}-${{ github.sha }}
+          restore-keys: charon-${{ hashFiles('charon/charon/Cargo.lock', 'charon/rust-toolchain') }}-
+      - name: Build Charon
+        run: cd charon/charon && cargo build --release
+      - name: Translate each model
+        run: |
+          for model in models/*/; do
+            (cd "$model" && "$GITHUB_WORKSPACE/charon/charon/target/release/charon" cargo --preset=aeneas --translate-all-methods --dest-file model.llbc)
+          done
