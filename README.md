@@ -22,6 +22,11 @@ the real crate on random inputs.
 | [`bytes`](models/bytes) | `>=1.12.1, <2` | `std` (default) | `Bytes`, `BytesMut`, `Buf`, `BufMut` (part) |
 | [`num-traits`](models/num-traits) | `>=0.2.19, <0.3` | `std` (default) | `ToPrimitive` for `u32`, `u64` (part) |
 
+> [!IMPORTANT]
+> The model of `num-traits` assumes a 64-bit target: `usize` has 64 bits, so `to_usize` of a
+> `u32` or `u64` always succeeds. On a 32-bit target, `num-traits` returns `None` for a `u64`
+> above `u32::MAX`, and a proof that relies on this model does not hold there.
+
 ## Layout
 
 ```

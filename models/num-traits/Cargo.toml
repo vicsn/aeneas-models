@@ -8,6 +8,8 @@ description = "Model of num-traits: safe Rust with the paths and signatures of t
 [package.metadata.model]
 versions = ">=0.2.19, <0.3"
 features = ["std"]
-assumptions = []
+assumptions = [
+  "The target is 64-bit: usize has 64 bits, so to_usize of a u32 or u64 always succeeds.",
+]
 
 [workspace]
