@@ -27,6 +27,39 @@ the real crate on random inputs.
 > `u32` or `u64` always succeeds. On a 32-bit target, `num-traits` returns `None` for a `u64`
 > above `u32::MAX`, and a proof that relies on this model does not hold there.
 
+## What a model cannot capture
+
+A model in safe Rust preserves what callers compute: return values, panics and non-termination.
+Some behavior of `unsafe` code has no such equivalent, or no translation by Aeneas. Model the
+crates whose `unsafe` code only makes pure data operations fast (buffers, codecs, small vectors,
+most of a hash map whose iteration order is not used), and keep the following abstract instead,
+with Aeneas's `-abstract-externals` or opaque items, stating what the proof assumes of them.
+
+- **Sharing and identity.** Aeneas translates values as pure data, so two handles to one buffer
+  look like two copies. A model cannot answer `Bytes::is_unique`, `Bytes::try_into_mut`,
+  `Arc::get_mut`, `Rc::strong_count` or `Arc::ptr_eq` faithfully, nor anything that observes
+  addresses (`as_ptr`, pointer comparison or hashing, alignment), nor mutation through a shared
+  reference (`Cell`, `RefCell`, `Rc<RefCell<_>>` graphs).
+- **Concurrency.** Atomics, locks, channels, lock-free structures and racing initialization
+  (`OnceLock`): a model is sequential, and Aeneas has no threads. Models of `Arc<T>` and
+  `OnceLock<T>` take `T` and the value held.
+- **Uninitialized memory and layout.** `MaybeUninit`, `BufMut::chunk_mut` and `UninitSlice`,
+  `set_len`, `transmute`, byte views of `#[repr(C)]` types, `size_of` of generic types and
+  unions. Safe Rust has no indeterminate value, and some of these signatures name types a safe
+  crate cannot produce: the model of `bytes` leaves `advance_mut` and `chunk_mut` out.
+- **Self-referential and pinned structures.** Intrusive lists, arenas of pointers,
+  `Pin<&mut Self>`, futures and `Waker`s with hand-built vtables.
+- **The outside world.** FFI, system calls, inline assembly, CPU intrinsics, clocks and
+  randomness: a model can only fix one behavior, where the proof should hold for every behavior.
+- **Properties beyond the result.** Constant time (as in `blst` and `ed25519` assembly), memory
+  use and allocation failure, when values are dropped, and performance. A proof against a model
+  says nothing about them.
+- **Targets.** A model fixes what it assumes of the target, such as the width of `usize`.
+
+Functions whose contract is "undefined behavior unless P" (`get_unchecked`,
+`unwrap_unchecked`, `from_utf8_unchecked`) are the easy case: the model checks P and panics
+otherwise, so a proof that the code returns shows that it never breaks the contract.
+
 ## Layout
 
 ```
