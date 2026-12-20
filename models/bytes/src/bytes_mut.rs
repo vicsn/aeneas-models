@@ -62,4 +62,11 @@ impl BufMut for BytesMut {
     fn put_slice(&mut self, src: &[u8]) {
         self.extend_from_slice(src);
     }
+
+    fn put_bytes(&mut self, val: u8, cnt: usize) {
+        if isize::MAX as usize - self.data.len() < cnt {
+            panic!("put_bytes out of bounds");
+        }
+        self.data.resize(self.data.len() + cnt, val);
+    }
 }

@@ -109,9 +109,30 @@ proptest! {
         }
         real.put_u8(byte);
         model.put_u8(byte);
+        real.put_bytes(byte, (byte as usize) % 32);
+        model.put_bytes(byte, (byte as usize) % 32);
         prop_assert_eq!(real.remaining_mut(), model.remaining_mut());
         let (real, model) = (real.freeze(), model.freeze());
         prop_assert_eq!(&real[..], &model[..]);
+    }
+
+    #[test]
+    fn copy_to_slice_matches(parts in pieces(), len in 0usize..80) {
+        let real = Pieces::new(parts);
+        let model = real.clone();
+        let r = run(|| {
+            let mut b = real.clone();
+            let mut dst = vec![0u8; len];
+            bytes::Buf::copy_to_slice(&mut b, &mut dst);
+            (dst, b.remaining())
+        });
+        let m = run(|| {
+            let mut b = model.clone();
+            let mut dst = vec![0u8; len];
+            bytes_model::Buf::copy_to_slice(&mut b, &mut dst);
+            (dst, b.remaining())
+        });
+        prop_assert_eq!(r, m);
     }
 
     #[test]

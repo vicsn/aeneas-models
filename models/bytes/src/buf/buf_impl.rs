@@ -33,6 +33,23 @@ pub trait Buf {
         ret
     }
 
+    /// Copies bytes from `self` into `dst`; panics if fewer than `dst.len()` bytes remain.
+    fn copy_to_slice(&mut self, mut dst: &mut [u8]) {
+        if Self::remaining(self) < dst.len() {
+            panic_advance(&TryGetError {
+                requested: dst.len(),
+                available: Self::remaining(self),
+            });
+        }
+        while !dst.is_empty() {
+            let src = Self::chunk(self);
+            let cnt = core::cmp::min(src.len(), dst.len());
+            dst[..cnt].copy_from_slice(&src[..cnt]);
+            dst = &mut dst[cnt..];
+            Self::advance(self, cnt);
+        }
+    }
+
     /// Reads `len` bytes; panics if fewer remain. The crate runs `put(self.take(len))` on a
     /// `BytesMut`; this is that loop with `Take` inlined: `Take::remaining` is
     /// `min(self.remaining(), limit)` and `Take::chunk` cuts the chunk at the limit.
@@ -78,6 +95,10 @@ impl<T: Buf + ?Sized> Buf for &mut T {
 
     fn get_u8(&mut self) -> u8 {
         (**self).get_u8()
+    }
+
+    fn copy_to_slice(&mut self, dst: &mut [u8]) {
+        (**self).copy_to_slice(dst)
     }
 
     fn copy_to_bytes(&mut self, len: usize) -> Bytes {

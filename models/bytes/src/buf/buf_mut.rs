@@ -12,6 +12,18 @@ pub trait BufMut {
     fn put_u8(&mut self, n: u8) {
         Self::put_slice(self, &[n])
     }
+
+    /// Appends `cnt` copies of `val`.
+    fn put_bytes(&mut self, val: u8, cnt: usize) {
+        if Self::remaining_mut(self) < cnt {
+            panic!("put_bytes out of bounds");
+        }
+        let mut i = 0;
+        while i < cnt {
+            Self::put_u8(self, val);
+            i += 1;
+        }
+    }
 }
 
 impl<T: BufMut + ?Sized> BufMut for &mut T {
@@ -26,4 +38,10 @@ impl<T: BufMut + ?Sized> BufMut for &mut T {
     fn put_u8(&mut self, n: u8) {
         (**self).put_u8(n)
     }
+
+    fn put_bytes(&mut self, val: u8, cnt: usize) {
+        (**self).put_bytes(val, cnt)
+    }
 }
+
+
