@@ -44,4 +44,21 @@ impl<T: BufMut + ?Sized> BufMut for &mut T {
     }
 }
 
+impl BufMut for Vec<u8> {
+    fn remaining_mut(&self) -> usize {
+        isize::MAX as usize - self.len()
+    }
+
+    fn put_slice(&mut self, src: &[u8]) {
+        self.extend_from_slice(src);
+    }
+
+    fn put_bytes(&mut self, val: u8, cnt: usize) {
+        if isize::MAX as usize - self.len() < cnt {
+            panic!("put_bytes out of bounds");
+        }
+        self.resize(self.len() + cnt, val);
+    }
+}
+
 
