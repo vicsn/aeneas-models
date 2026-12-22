@@ -126,3 +126,10 @@ fails early.
 
 MIT or Apache-2.0, at your option. Each model follows the source of the crate it models, under that
 crate's license (`bytes` and `num-traits` are MIT or MIT/Apache-2.0).
+
+## Commonware proofs
+
+`proofs/` holds the handwritten Lean libraries for Commonware's Rust claims. Keep this
+checkout beside the monorepo, then run `cargo lawful check` from the monorepo. Its
+`lawful.toml` selects the toolchain, dependency models and proof directory. The generated
+`<Lib>.Gen` modules live only in the monorepo's build directory.
