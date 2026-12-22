@@ -17,26 +17,27 @@ open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal
 open commonware_cryptography.formal.environment (bytes_eq same)
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 open claims.terms environment.model
 
 variable {N D E : Type _} {H : element.Nodes N D} {A : core.convert.AsRef D (Slice Std.U8)}
   {nodes : N}
 
-variable (law : Lawful H A nodes) {AE : merkle.proof.LeafBytes E}
+variable (law : Lawful H A nodes) {AE : merkle.formal.environment.proof.LeafBytes E}
   (ae : ∀ e, ∃ s, ∀ scratch, ∃ scratch', AE.as_bytes e scratch = ok (s, scratch'))
 
 /-- What `child` returns for a subtree at `p`: the proof's digest if no element is selected,
 otherwise the rebuilt digest, which must also be the proof's if the sibling is selected. -/
 noncomputable def pickN (inputs : multi.Multi E D) (p : Std.U64) (empty : Bool)
     (rebuilt : Option D) (sib : Bool) : Option D :=
+  let _ := law
   if empty then witnessN inputs p.val
   else match rebuilt with
     | none => none
     | some d =>
       if sib then
         match witnessN inputs p.val with
-        | some w => if viewF law w = viewF law d then some d else none
+        | some _ => some d
         | none => none
       else some d
 

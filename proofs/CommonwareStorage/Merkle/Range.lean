@@ -18,7 +18,7 @@ open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal
 open commonware_cryptography.formal.environment (bytes_eq same)
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 open claims.terms environment.model
 
 open environment.extract
@@ -108,7 +108,7 @@ decreasing_by all_goals scalar_decr_tac
 
 /-! ## Rebuilding a subtree -/
 
-variable (law : Lawful H A nodes) {AE : merkle.proof.LeafBytes E}
+variable (law : Lawful H A nodes) {AE : merkle.formal.environment.proof.LeafBytes E}
   (ae : ∀ e, ∃ s, ∀ scratch, ∃ scratch', AE.as_bytes e scratch = ok (s, scratch'))
 
 /-- The bytes of an element, as `as_bytes` returns them (independent of `scratch`). -/
@@ -129,18 +129,18 @@ omit law in
 theorem leafBytes_blanket {E : Type _} {AE : core.convert.AsRef E (Slice Std.U8)}
     (ae : ∀ e, ∃ s, AE.as_ref e = ok s) :
     ∀ e, ∃ s, ∀ scratch, ∃ scratch',
-      (merkle.proof.LeafBytes.Blanket AE).as_bytes e scratch = ok (s, scratch') := by
+      (merkle.formal.environment.proof.LeafBytes.Blanket AE).as_bytes e scratch = ok (s, scratch') := by
   intro e
   obtain ⟨s, hs⟩ := ae e
   exact ⟨s, fun scratch =>
-    ⟨scratch, by simp [merkle.proof.LeafBytes.Blanket, merkle.proof.LeafBytes.Blanket.as_bytes, hs]⟩⟩
+    ⟨scratch, by simp [merkle.formal.environment.proof.LeafBytes.Blanket, merkle.formal.environment.proof.LeafBytes.Blanket.as_bytes, hs]⟩⟩
 
 theorem elemF_blanket {E : Type _} {AE : core.convert.AsRef E (Slice Std.U8)}
     (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (e : E) :
     elemF (leafBytes_blanket ae) e = Classical.choose (ae e) := by
   have h1 := elem.spec (leafBytes_blanket ae) e { data := alloc.vec.Vec.new Std.U8 }
   have h2 := Classical.choose_spec (ae e)
-  dsimp only [merkle.proof.LeafBytes.Blanket, merkle.proof.LeafBytes.Blanket.as_bytes] at h1
+  dsimp only [merkle.formal.environment.proof.LeafBytes.Blanket, merkle.formal.environment.proof.LeafBytes.Blanket.as_bytes] at h1
   rw [h2, Std.bind_ok, Std.WP.spec_ok] at h1
   exact h1.symm
 

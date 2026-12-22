@@ -2,14 +2,16 @@ module
 
 public import CommonwareStorage.Merkle.RangeProver
 public import CommonwareStorage.Merkle.RangeHonest
+public import CommonwareStorage.Merkle.Verify
 
 /-! # `range_completeness` returns `true`
 
 Proves `range_completeness` of `storage/src/merkle/formal/claims.rs`: production's prover
 (`RangePlan::new` and `RangePlan::build`, `RangeProver.lean`) lays out the honest proof
 (`HonestProof.lean`) from the honest nodes that `range_root` collects over every location, and
-production's public `Proof::verify_range_inclusion` and `verify_element_inclusion`, which call
-`range_root` on it, accept it with the honest root (`RangeHonest.lean`).
+production's public `Proof::verify_range_inclusion` and `verify_element_inclusion`, which accept
+what `range_root` accepts (`RangeBridge.lean`), accept it with the honest root
+(`RangeHonest.lean`).
 Checked; nothing here is trusted.
 -/
 
@@ -20,80 +22,17 @@ set_option linter.unusedSimpArgs false
 open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal.range_complete
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 open commonware_storage.merkle.formal
 open claims.terms environment.model
 
-local notation "NI" => merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes
+local notation "NI" => merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes
 
 set_option allowUnsafeReducibility true in
 attribute [local reducible] merkle.location.Location merkle.position.Position
 
 variable {F H D E PT NT PHT : Type _} {FI : merkle.Family F PT NT PHT}
   {HI : merkle.hasher.Hasher H F D PT NT PHT}
-
-set_option maxHeartbeats 4000000 in
-/-- `verify_range_inclusion` accepts a nonempty range within the proof's leaves, at a valid leaf
-count, when `range_root` gives a root that `eq` matches with `root`. -/
-theorem verify_true {AE : core.convert.AsRef E (Slice Std.U8)} {T4 II : Type _}
-    (IInst : core.iter.traits.collect.IntoIterator T4 E II)
-    (EInst : core.iter.traits.exact_size.ExactSizeIterator II E)
-    (proof : merkle.proof.Proof F D) (hasher : H) (start : merkle.location.Location F)
-    (elements : T4) (root r : D) (els : Slice E) (it : II)
-    (t : core.iter.adapters.take.Take II) (items : alloc.vec.Vec E)
-    (hit : IInst.into_iter elements = ok it) (hlen : EInst.len it = ok els.len)
-    (hne : els.length ≠ 0)
-    (htake : EInst.iteratorInst.take it (core.num.Usize.saturating_add els.len 1#usize) = ok t)
-    (hcoll : core.iter.traits.iterator.Iterator.collect.default
-      (core.iter.traits.iterator.IteratorTake EInst.iteratorInst)
-      (core.iter.traits.collect.FromIteratorVec E) t = ok items)
-    (hitems : items.deref = els)
-    (m : merkle.location.Location F) (hm : FI.MAX_LEAVES = ok m)
-    (hle : proof.leaves.1.val ≤ m.1.val)
-    (hin : start.1.val + els.length ≤ proof.leaves.1.val)
-    (nodes : alloc.vec.Vec (Std.U64 × D))
-    (hr : merkle.proof.range.range_root (NI FI HI) (merkle.proof.LeafBytes.Blanket AE)
-      { hasher, family := () } proof.leaves.1
-      proof.inactive_peaks start.1 (UScalar.cast .U64 els.len) els proof.digests.deref false
-      (alloc.vec.Vec.new (Std.U64 × D)) = ok (.Ok r, nodes))
-    (heq : HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
-      root r = ok true) :
-    merkle.proof.Proof.verify_range_inclusion FI HI.commonware_cryptographyDigestInst HI AE IInst
-      EInst proof hasher start elements root = ok true := by
-  obtain ⟨⟨n, _⟩, ip, ds⟩ := proof
-  obtain ⟨s, _⟩ := start
-  obtain ⟨mv, _⟩ := m
-  have hne' : ¬els.len = 0#usize := fun h => hne (by
-    have := congrArg UScalar.val h; simpa using this)
-  simp only at hle hin hr
-  unfold merkle.proof.Proof.verify_range_inclusion merkle.proof.Proof.verify_range_inclusion_leaves
-    merkle.proof.Proof.reconstruct_root_inner
-  simp only [hit, hlen, hne', ite_false, Std.bind_ok, merkle.location.Location.is_valid_index,
-    merkle.location.Location.checked_add, merkle.location.Location.as_u64, hm,
-    merkle.location.Location.new, merkle.proof.FamilyNodes.new, lift]
-  have hlv : (UScalar.cast .U64 els.len).val = els.length := cast_len_u64 els
-  have hsm : s < mv := by scalar_tac
-  have hc := U64.checked_add_bv_spec s (UScalar.cast .U64 els.len)
-  cases hco : U64.checked_add s (UScalar.cast .U64 els.len) with
-  | none =>
-    rw [hco] at hc
-    simp only at hc
-    have := n.hBounds
-    scalar_tac
-  | some v =>
-    rw [hco] at hc
-    obtain ⟨-, hv, -⟩ := hc
-    have hvm : v ≤ mv := by scalar_tac
-    have hvn : ¬ n < v := by scalar_tac
-    simp only [hsm, decide_true, ite_true, hvm, core.option.Option.ok_or,
-      core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, surface.location_gt_pair, hvn,
-      decide_false, Bool.false_eq_true, ite_false, htake, hcoll, hitems,
-      merkle.location.Location.Insts.CoreOpsDerefDerefU64.deref, hco]
-    have hsm' : s.val < mv.val := by scalar_tac
-    have hvm' : v.val ≤ mv.val := by scalar_tac
-    have hvn' : ¬ v.val > n.val := by scalar_tac
-    simp [hsm, hco, hvm, hvn, core.option.Option.ok_or, core.result.Result.Insts.CoreOpsTry.branch,
-      surface.location_gt_pair, hr, core.result.Result.map_err, heq, hsm', hvm', hvn']
 
 /-- A location that `Position::try_from` converts is at most the family's `MAX_LEAVES`. -/
 theorem try_from_le (l : merkle.location.Location F) (size : merkle.position.Position F)
@@ -162,8 +101,9 @@ theorem cast_usize_le {α : Type _} (s : Slice α) (x : Std.U64) (le : x.val ≤
   simp at le
   omega
 
-theorem one_le_sat : 1 ≤ (core.num.Usize.saturating_add 1#usize 1#usize).val := by
-  rw [core.num.Usize.saturating_add_val_spec, Nat.le_min]; constructor <;> scalar_tac
+/-- A slice of one element. -/
+theorem one_slice {α : Type _} (x : α) : ∃ s : Slice α, s.val = [x] :=
+  ⟨Slice.from [x] (by rw [List.length_singleton]; scalar_tac), by rw [Slice.from_val]⟩
 
 /-- A fold of a peak list folds at most as many entries as it has. -/
 theorem foldPeaksN_le {N : Type _} {H' : element.Nodes N D} {A : core.convert.AsRef D (Slice Std.U8)}
@@ -182,11 +122,18 @@ theorem foldPeaksN_le {N : Type _} {H' : element.Nodes N D} {A : core.convert.As
     simp at h
 
 set_option maxHeartbeats 8000000 in
-theorem range_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
-    (ret : surface.Returns FI HI) (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (hasher : H)
-    (input : claims.inputs.RangeCompleteness E) :
-    claims.range_completeness FI HI AE hasher input ⦃ r => r = true ⦄ := by
+theorem range_completeness_true {F H D PT NT PHT : Type} {E : Type _}
+    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    {AE : core.convert.AsRef E (Slice Std.U8)}
+    (cret : surface.CryptoReturns FI CHI)
+    (ne_ok : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne a b = ok v)
+    (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
+    (hasher : merkle.hasher.Standard H) (input : claims.inputs.RangeCompleteness E) :
+    claims.range_completeness FI CHI AE hasher input ⦃ r => r = true ⦄ := by
+  have ret := surface.standard_returns cret
   have law := surface.lawful ret hasher
+  have hfold := hash_root_eq cret hasher law
+  have eq_ok := cret.eq
   obtain ⟨inactive, elementsV, start, count⟩ := input
   unfold claims.range_completeness
   dsimp only
@@ -211,7 +158,7 @@ theorem range_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
     obtain ⟨l2v, ⟨⟩⟩ := l2
     simp only at leaves_post start_post end_post
     subst lv l1v l2v
-    have hb1 : HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
+    have hb1 : CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
         honest honest = ok true := by
       rw [b1_post]; congr 1
     obtain ⟨op, hop, hope⟩ := spec_exists (_root_.commonware_storage.merkle.formal.peaks.spec law leaves)
@@ -240,7 +187,7 @@ theorem range_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
       simp only [List.drop_zero, deref_val, hcol]
       exact List.mem_append_right _ (peakEntriesN_below law _ _ e he)
     have hcall : ∀ (p : Std.U64) (d : D), (p, d) ∈ peakEntriesN law (elemOf (leafBytes_blanket ae) elements.val) peaks.val →
-        (claims.range_completeness.closure.Insts.CoreOpsFunctionFnTuplePositionOption FI HI AE).call
+        (claims.range_completeness.closure.Insts.CoreOpsFunctionFnTuplePositionOption FI CHI AE).call
           (sorted_positions, sorted_digests) (p, ()) = ok (some d) := by
       intro p d hm
       simp only [claims.range_completeness.closure.Insts.CoreOpsFunctionFnTuplePositionOption,
@@ -298,27 +245,15 @@ theorem range_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
     simp only at hxp
     subst hxp
     have hleaves' : proof.leaves.1 = leaves := by rw [hpleaves, hpl]
-    obtain ⟨items, hitems, hitv⟩ := spec_exists
-      (core.iter.traits.iterator.Iterator.collect.default.take_slice_iter.spec (T := E)
-        ⟨{ slice := range, i := 0 }, core.num.Usize.saturating_add range.len 1#usize⟩)
-    have hsat : range.length ≤ (core.num.Usize.saturating_add range.len 1#usize).val := by
-      rw [core.num.Usize.saturating_add_val_spec, Nat.le_min]
-      constructor <;> scalar_tac
-    have hd : items.deref = range := by
-      apply Slice.ext
-      rw [deref_val, hitv, List.drop_zero]
-      exact List.take_of_length_le hsat
-    have hv := verify_true (FI := FI) (HI := HI) (AE := Shared0T.Insts.CoreConvertAsRef AE)
+    have hv := range_bridge.verify_range_inclusion_true law cret.toRangeBridge
       (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter E)
       (core.slice.iter.Iter.Insts.CoreIterTraitsExact_sizeExactSizeIteratorSharedT E)
-      proof hasher (start, ()) range honest honest range ⟨range, 0⟩
-      ⟨⟨range, 0⟩, core.num.Usize.saturating_add range.len 1#usize⟩ items rfl
+      hfold (AR := AE) ae proof (start, ()) range honest honest ⟨range, 0⟩ range rfl
       (by simp [core.slice.iter.Iter.Insts.CoreIterTraitsExact_sizeExactSizeIteratorSharedT,
         core.slice.iter.Iter.Insts.CoreIterTraitsExact_sizeExactSizeIteratorSharedT.len])
-      (by rw [hrlen]; scalar_tac) rfl hitems hd m hm (by rw [hleaves']; exact hlm)
-      (by rw [hleaves']; simp only; scalar_tac) xn
-      (by rw [hleaves', hpin]; simpa [Shared0T.Insts.CoreConvertAsRef_eq] using hx)
-      (by simpa using hb1)
+      (by rw [hrlen]; scalar_tac) (range_bridge.yields_slice range _ 0 rfl) xn
+      (by rw [hleaves', hpin]; exact hx) (by simpa using hb1)
+    rw [Shared0T.Insts.CoreConvertAsRef_eq]
     rw [hv]
     simp only [Std.bind_ok, ite_true]
     by_cases hc1 : count = 1#u64
@@ -337,26 +272,19 @@ theorem range_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
             (Slice.Insts.CoreConvertAsRefSlice Std.U8)).as_ref x = ok x := rfl
         have h2 := Classical.choose_spec (ae' x)
         exact Eq.mp ok.injEq (h2.symm.trans h1)
-      obtain ⟨items1, hitems1, hitv1⟩ := spec_exists
-        (core.iter.traits.iterator.Iterator.collect.default.take_array_into_iter.spec
-          (T := Slice Std.U8) (N := 1#usize)
-          ⟨⟨Array.make 1#usize [s3], 0⟩, core.num.Usize.saturating_add 1#usize 1#usize⟩)
-      have hsat1 := one_le_sat
-      have hiv : items1.deref.val = [s3] := by
-        rw [deref_val, hitv1]
-        simp only [List.drop_zero]
-        exact List.take_of_length_le (by simp only [Array.make]; simpa using hsat1)
-      have hil1 : items1.deref.length = 1 := by
+      obtain ⟨items1, hiv⟩ : ∃ items1 : Slice (Slice Std.U8), items1.val = [s4] :=
+        one_slice s4
+      have hil1 : items1.length = 1 := by
         simp only [Slice.length, hiv, List.length_singleton]
-      have hil : items1.deref.len = 1#usize := by
+      have hil : items1.len = 1#usize := by
         apply UScalar.eq_of_val_eq; rw [Slice.len_val, hil1]; rfl
-      have hcnt : (UScalar.cast .U64 items1.deref.len).val = 1 := by
+      have hcnt : (UScalar.cast .U64 items1.len).val = 1 := by
         rw [cast_len_u64, hil1]
       have hpd1 : proof.digests.deref.val = proofDigests law (elemOf (leafBytes_blanket ae) elements.val) start.val
-          (start.val + (UScalar.cast .U64 items1.deref.len).val) inactive.val peaks.val := by
+          (start.val + (UScalar.cast .U64 items1.len).val) inactive.val peaks.val := by
         rw [deref_val, hpd, hcnt, hcount, hc1]; rfl
       obtain ⟨y, hy, hyp⟩ := spec_exists (range_root_honest law (leafBytes_blanket ae') leaves inactive start
-        (UScalar.cast .U64 items1.deref.len) items1.deref proof.digests.deref (elemOf (leafBytes_blanket ae) elements.val) peaks hpk
+        (UScalar.cast .U64 items1.len) items1 proof.digests.deref (elemOf (leafBytes_blanket ae) elements.val) peaks hpk
         hsmall hvalid (by rw [hcnt]; omega) (by rw [hcnt]; omega) hI
         (by rw [hcnt]; exact hil1)
         (by
@@ -364,25 +292,20 @@ theorem range_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
           simp only [hiv, List.length_singleton] at h
           obtain rfl : i = 0 := by omega
           simp only [hiv, List.getElem_singleton, hE, Nat.add_zero]
-          rw [s3_post]
+          rw [s4_post]
           simp [elemOf, hs1, t_post, i6_post, cast_usize_val elements start hs1])
         hpd1 honest hroot)
       obtain ⟨yr, yn⟩ := y
       simp only at hyp
       subst hyp
-      have hv1 := verify_true (FI := FI) (HI := HI)
-        (AE := Shared0T.Insts.CoreConvertAsRef (Slice.Insts.CoreConvertAsRefSlice Std.U8))
+      have hv1 := range_bridge.verify_range_inclusion_true law cret.toRangeBridge
         (Array.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter (Slice Std.U8) 1#usize)
         (core.array.iter.IntoIter.Insts.CoreIterTraitsExact_sizeExactSizeIterator (Slice Std.U8) 1#usize)
-        proof hasher (start, ()) (Array.make 1#usize [s3]) honest honest items1.deref
-        ⟨Array.make 1#usize [s3], 0⟩
-        ⟨⟨Array.make 1#usize [s3], 0⟩, core.num.Usize.saturating_add 1#usize 1#usize⟩ items1 rfl
-        (by rw [hil]; rfl)
-        (by simp [Slice.length, hiv])
-        (by rw [hil]; rfl) hitems1 rfl m hm (by rw [hleaves']; exact hlm)
-        (by rw [hleaves']; simp only [Slice.length, hiv, List.length_singleton]; omega) yn
-        (by rw [hleaves', hpin]; exact hy)
-        (by simpa using hb1)
+        hfold (AR := Shared0T.Insts.CoreConvertAsRef (Slice.Insts.CoreConvertAsRefSlice Std.U8)) ae'
+        proof (start, ()) (Array.make 1#usize [s4]) honest honest
+        ⟨Array.make 1#usize [s4], 0⟩ items1 rfl (by rw [hil]; rfl) (by rw [hil1]; decide)
+        (by rw [hiv]; exact range_bridge.yields_singleton s4) yn
+        (by rw [hleaves', hpin]; exact hy) (by simpa using hb1)
       rw [hv1]
       simp
     · simp [hc1]

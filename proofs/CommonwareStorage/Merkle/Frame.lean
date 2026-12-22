@@ -19,7 +19,7 @@ open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.qmdb.formal
 open commonware_cryptography.formal.environment (bytes_eq same)
-open commonware_storage.merkle.proof commonware_storage.qmdb.operation
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof commonware_storage.qmdb.operation
 open claims.terms environment.harness
 
 /-! ## The encodings as lists -/

@@ -18,7 +18,7 @@ open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal
 open commonware_cryptography.formal.environment (bytes_eq same)
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 open claims.terms environment.model
 
 variable {N D : Type _} {H : element.Nodes N D} {A : core.convert.AsRef D (Slice Std.U8)}

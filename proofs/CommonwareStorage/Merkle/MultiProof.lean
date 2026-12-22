@@ -8,8 +8,9 @@ Specs of `honest_multi_proof` of `storage/src/merkle/formal/environment/model.rs
 `locations_of` and `honest_digests`, which it calls: the proof whose digests are those of the honest
 nodes at the positions production's `multi_proof_positions` selects. And the converse of
 `verify_multi_inclusion.spec` in `Surface.lean`: production's `Proof::verify_multi_inclusion`
-accepts when `multi_root`, on the inputs `Proof::multi_inputs` gives, returns a root that `==`
-accepts as the given root (`verify_multi_inclusion.accepts`). Checked; nothing here is trusted.
+accepts when `multi_root`, on the inputs `multi_inputs` gives, returns a root that `==`
+accepts as the given root, for a proof that lists the digests rebuilt
+(`verify_multi_inclusion.accepts`, from `MultiBridge.lean` and `HashRoot.lean`). Checked; nothing here is trusted.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -19,9 +20,9 @@ set_option linter.unusedSimpArgs false
 open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal.surface
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 
-local notation "NI" => merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes
+local notation "NI" => merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes
 
 set_option allowUnsafeReducibility true in
 attribute [local reducible] merkle.location.Location merkle.position.Position alloc.vec.into_iter.IntoIter
@@ -143,7 +144,7 @@ theorem honest_multi_proof.spec (DI : commonware_cryptography.Digest D) (leaves 
   rw [hds]
   simp [alloc.vec.Vec.new, deref_val]
 
-/-- `Proof::multi_inputs` of nonempty elements whose locations `multi_proof_positions` accepts with
+/-- `multi_inputs` of nonempty elements whose locations `multi_proof_positions` accepts with
 one position per digest of the proof: their locations, their bytes and those positions. -/
 theorem multi_inputs.some {DI : commonware_cryptography.Digest D}
     {AE : core.convert.AsRef E (Slice Std.U8)} (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
@@ -152,18 +153,18 @@ theorem multi_inputs.some {DI : commonware_cryptography.Digest D}
     (ps : alloc.vec.Vec (merkle.position.Position F))
     (hps : merkle.proof.multi_proof_positions FI proof.leaves S = ok (.Ok ps))
     (hlen : ps.length = proof.digests.length) :
-    merkle.proof.Proof.multi_inputs FI DI AE proof els ⦃ o => ∃ L X Q, o = some (L, X, Q) ∧
+    merkle.formal.environment.proof.multi_inputs FI DI AE proof els ⦃ o => ∃ L X Q, o = some (L, X, Q) ∧
       L.val = els.val.map (fun x => x.1.1) ∧
       X.val = els.val.map (fun x => elemF (leafBytes_blanket ae) x.2) ∧
       Q.val = ps.val.map (fun x => x.1) ⦄ := by
-  unfold merkle.proof.Proof.multi_inputs merkle.proof.Proof.multi_positions
+  unfold merkle.formal.environment.proof.multi_inputs
   step as ⟨i, hi, hi0⟩
   step as ⟨m, hm⟩
   step as ⟨locations, hlen', hlocs⟩
   have hlv : locations.val = els.val.map Prod.fst := by
     rw [hlocs Prod.fst (by
       intro ⟨a, e⟩ _
-      simp [merkle.proof.Proof.multi_positions.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationELocation.call_mut]),
+      simp [merkle.formal.environment.proof.multi_inputs.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationELocation.call_mut]),
       hm, hi, hi0, List.drop_zero]
   have hd : alloc.vec.Vec.deref locations = S := Slice.ext _ _ (by rw [deref_val, hlv, hS])
   simp only [hd, hps, Std.bind_ok]
@@ -193,57 +194,67 @@ theorem multi_inputs.some {DI : commonware_cryptography.Digest D}
   simp only [alloc.vec.IntoIteratorVec.into_iter,
     core.iter.traits.iterator.Iterator.map.default]
   dsimp only [alloc.vec.into_iter.IntoIter]
-  simp only [Std.bind_ok, hloc1_eq, hpos1_eq, core.option.Option.Insts.CoreOpsTry_traitTry.branch_some]
-  step as ⟨i5, hi5, hi50⟩
-  obtain ⟨sel, hsel_eq, hsel⟩ := spec_exists (((core.iter.traits.iterator.Iterator.Yields.sliceIter i5).map
-    (fInst := merkle.proof.Proof.multi_inputs.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8 FI DI AE)
+  simp only [Std.bind_ok, hloc1_eq, hpos1_eq]
+  obtain ⟨sel, hsel_eq, hsel⟩ := spec_exists (((core.iter.traits.iterator.Iterator.Yields.sliceIter i).map
+    (fInst := merkle.formal.environment.proof.multi_inputs.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8 FI DI AE)
     () (fun x => elemF (leafBytes_blanket ae) x.2) (by
       intro ⟨a, e⟩ _
       have he : AE.as_ref e = ok (elemF (leafBytes_blanket ae) e) := by
         rw [elemF_blanket]; exact Classical.choose_spec (ae e)
-      simp [merkle.proof.Proof.multi_inputs.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8.call_mut,
+      simp [merkle.formal.environment.proof.multi_inputs.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8.call_mut,
         he])).collect (by
-    rw [List.length_map, hi5, hi50, List.drop_zero]; exact els.property))
+    rw [List.length_map, hi, hi0, List.drop_zero]; exact els.property))
   have hsv : sel.val = els.val.map (fun x => elemF (leafBytes_blanket ae) x.2) := by
-    rw [hsel, hi5, hi50, List.drop_zero]
+    rw [hsel, hi, hi0, List.drop_zero]
   simp only [hsel_eq, Std.bind_ok, Std.WP.spec_ok]
   exact ⟨_, _, _, rfl, hlv1, hsv, hq⟩
 
-/-- On nonempty elements, `verify_multi_inclusion` accepts when `Proof::multi_inputs` returns
-inputs on which `multi_root` over `FamilyNodes` returns a root that `eq` matches with `root`. -/
-theorem verify_multi_inclusion.accepts (ret : Returns FI HI)
+/-- On nonempty elements, `verify_multi_inclusion` under `Standard<H>` accepts when `multi_inputs`
+returns inputs on which `multi_root` over `FamilyNodes` returns a root that `eq` matches with
+`root`, if `==` and `!=` say that each of the proof's digests equals itself (`hrefl`) and the proof
+lists the rebuilt digest wherever the two are compared (`hwit`). -/
+theorem verify_multi_inclusion.accepts {F H D E PT NT PHT : Type}
+    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : CryptoReturns FI CHI)
+    (ne_ok : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne a b = ok v)
     {AE : core.convert.AsRef E (Slice Std.U8)} (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
-    (proof : merkle.proof.Proof F D) (hasher : H)
+    (proof : merkle.proof.Proof F D) (hasher : merkle.hasher.Standard H)
     (els : Slice (merkle.location.Location F × E)) (root : D) (ne : els.length ≠ 0)
+    (hn : els.length < Std.Usize.max / 64)
     (L : alloc.vec.Vec Std.U64) (X : alloc.vec.Vec (Slice Std.U8)) (Q : alloc.vec.Vec Std.U64)
     (r : D)
-    (hmi : merkle.proof.Proof.multi_inputs FI HI.commonware_cryptographyDigestInst AE proof els =
+    (hmi : merkle.formal.environment.proof.multi_inputs FI CHI.DigestInst AE proof els =
       ok (some (L, X, Q)))
-    (hmr : merkle.proof.multi.multi_root (NI FI HI)
-      (merkle.proof.LeafBytes.Blanket
+    (hmr : merkle.formal.environment.proof.multi.multi_root
+      (NI FI (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI))
+      (merkle.formal.environment.proof.LeafBytes.Blanket
         (Shared0T.Insts.CoreConvertAsRef (Slice.Insts.CoreConvertAsRefSlice Std.U8)))
-      HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst
+      CHI.DigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst
       { hasher, family := () } proof.leaves.1 proof.inactive_peaks
       { locations := L.deref, elements := X.deref, positions := Q.deref,
         digests := proof.digests.deref } = ok (some r))
-    (heq : HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
-      r root = ok true) :
-    merkle.proof.Proof.verify_multi_inclusion FI HI.commonware_cryptographyDigestInst HI AE proof
+    (heq : CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
+      r root = ok true)
+    (hrefl : ∀ d ∈ proof.digests.val,
+      CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
+        d d = ok true ∧
+      CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne
+        d d = ok false)
+    (hwit : ∀ l, peaksF (lawful (standard_returns ret) hasher) proof.leaves.1 = some l →
+      multi_bridge.AgreePeaks (lawful (standard_returns ret) hasher)
+        (leafBytes_blanket multi_bridge.aeS)
+        { locations := L.deref, elements := X.deref, positions := Q.deref,
+          digests := proof.digests.deref } l.val 0) :
+    merkle.proof.Proof.verify_multi_inclusion FI CHI.DigestInst
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI) AE proof
       hasher els root ⦃ b => b = true ⦄ := by
-  unfold merkle.proof.Proof.verify_multi_inclusion
-  obtain ⟨b, hb, hbv⟩ := spec_exists (core.slice.Slice.is_empty_spec els)
-  have hbf : b = false := by
-    cases b
-    · rfl
-    · exact absurd (by simpa using hbv) ne
-  have hd : merkle.location.Location.Insts.CoreOpsDerefDerefU64.deref FI proof.leaves =
-      ok proof.leaves.1 := rfl
-  rw [hb, hbf]
-  simp only [Std.bind_ok, Bool.false_eq_true, ite_false, hmi, nodes_new_eq, hd]
-  simp only [uncurry, hmr, Std.bind_ok]
-  simp [core.option.Option.is_some_and,
-    merkle.proof.Proof.verify_multi_inclusion.closure.Insts.CoreOpsFunctionFnOnceTupleDBool,
-    merkle.proof.Proof.verify_multi_inclusion.closure.Insts.CoreOpsFunctionFnOnceTupleDBool.call_once,
-    heq]
+  have law := lawful (standard_returns ret) hasher
+  have hroot : multi_bridge.RootSpec law proof.leaves proof.inactive_peaks := by
+    intro peaks hne
+    exact hash_root.standard_root.spec ret.toHashRoot hasher proof.leaves proof.inactive_peaks
+      peaks hne
+  have h := multi_bridge.verify_multi_inclusion_of_multi_root law ret.eq ne_ok ret.empty ae proof
+    els root hroot ne hn hmi hmr heq hrefl hwit
+  exact (congrArg (fun x => x ⦃ b => b = true ⦄) h).mpr (by simp)
 
 end commonware_storage.merkle.formal.surface

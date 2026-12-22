@@ -12,7 +12,8 @@ are those `range_root` gives from all the leaves (`range_root_full` in `HonestNo
 positions `multi_proof_positions` selects are those of the nodes `multi_root` reads
 (`multi_proof_positions.reads` in `MultiPositions.lean`), which are honest nodes, each listed
 once, so `honest_multi_proof` finds a digest for each and the positions ascend; from those digests
-`multi_root` rebuilds the honest peaks (`multiListN_reads` in `MultiWitness.lean`), and
+`multi_root` rebuilds the honest peaks (`multiListN_reads` in `MultiWitness.lean`), the
+proof lists the digests that production rebuilds (`agreePeaks_reads` in `MultiBridge.lean`), and
 `verify_multi_inclusion` accepts (`verify_multi_inclusion.accepts` in `MultiProof.lean`).
 Checked; nothing here is trusted.
 -/
@@ -25,22 +26,59 @@ open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal
 open commonware_cryptography.formal.environment (bytes_eq same)
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 open claims.terms environment.model
 
-variable {F H D E PT NT PHT : Type _} {FI : merkle.Family F PT NT PHT}
-  {HI : merkle.hasher.Hasher H F D PT NT PHT}
+variable {F D E : Type _}
 
 /-- `reflexive` is `D`'s `==` of a digest with itself. -/
-@[step] theorem reflexive.spec (ret : surface.Returns FI HI) (d : D) :
-    claims.terms.reflexive
-      HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst
-      d ⦃ b => HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
-        d d = ok b ⦄ := by
-  obtain ⟨v, hv⟩ := ret.eq d d
+@[step] theorem reflexive.spec {P : core.cmp.PartialEq D D} (eq_ok : ∀ a b, ∃ v, P.eq a b = ok v)
+    (d : D) : claims.terms.reflexive P d ⦃ b => P.eq d d = ok b ⦄ := by
+  obtain ⟨v, hv⟩ := eq_ok d d
   unfold claims.terms.reflexive
   simp [core.cmp.impls.PartialEqShared.eq, hv]
 
+/-- `all_reflexive` accepts only if `==` and `!=` say that each digest from `k` on equals itself. -/
+@[step] theorem all_reflexive.spec {P : core.cmp.PartialEq D D}
+    (eq_ok : ∀ a b, ∃ v, P.eq a b = ok v) (ne_ok : ∀ a b, ∃ v, P.ne a b = ok v)
+    (digests : Slice D) (k : Std.Usize) :
+    claims.terms.all_reflexive P digests k ⦃ b => b = true →
+      ∀ d ∈ digests.val.drop k.val, P.eq d d = ok true ∧ P.ne d d = ok false ⦄ := by
+  unfold claims.terms.all_reflexive
+  dsimp only
+  split
+  · rw [List.drop_of_length_le (by scalar_tac)]; simp
+  · have hk : k.val < digests.val.length := by scalar_tac
+    step as ⟨ d, hd ⟩
+    obtain ⟨v, hv⟩ := eq_ok d d
+    obtain ⟨w, hw⟩ := ne_ok d d
+    simp only [core.cmp.impls.PartialEqShared.eq, core.cmp.impls.PartialEqShared.ne, hv, hw,
+      Std.bind_ok]
+    cases v
+    · simp
+    cases w
+    · simp only [ite_true, Bool.false_eq_true, ite_false]
+      step as ⟨ k1, hk1 ⟩
+      step with all_reflexive.spec eq_ok ne_ok digests k1 as ⟨ b, hb ⟩
+      rename_i h x hx
+      rw [List.drop_eq_getElem_cons hk, ← hd, List.mem_cons] at hx
+      rcases hx with rfl | hx
+      · exact ⟨hv, hw⟩
+      · exact hb h x (by rw [hk1]; exact hx)
+    · simp
+termination_by digests.length - k.val
+decreasing_by all_goals scalar_decr_tac
+
+/-- A digest that `lookupN` finds is one of the digests. -/
+theorem lookupN_mem (ps : Slice Std.U64) (ds : Slice D) (q : Nat) (d : D)
+    (h : surface.lookupN ps ds q = some d) : d ∈ ds.val := by
+  unfold surface.lookupN at h
+  split at h
+  · split at h
+    · simp only [Option.some.injEq] at h
+      rw [← h]; exact List.getElem_mem _
+    · simp at h
+  · simp at h
 
 /-- A strictly ascending list has no duplicates. -/
 theorem nodup_of_asc (l : List Std.U64) (h : AscFrom l 0) : l.Nodup := by
@@ -81,7 +119,7 @@ theorem elemF_bytes (ae' : ∀ s, ∃ s',
   exact Eq.mp ok.injEq (h1.symm.trans h2)
 
 /-- The bytes of the elements, read as byte slices, are the bytes of the elements. -/
-theorem elemOf_bytes {AE : merkle.proof.LeafBytes E}
+theorem elemOf_bytes {AE : merkle.formal.environment.proof.LeafBytes E}
     (ae : ∀ e, ∃ s, ∀ scratch, ∃ scratch', AE.as_bytes e scratch = ok (s, scratch'))
     (ae' : ∀ s, ∃ s',
       (Shared0T.Insts.CoreConvertAsRef (Slice.Insts.CoreConvertAsRefSlice Std.U8)).as_ref s =
@@ -96,11 +134,16 @@ theorem elemOf_bytes {AE : merkle.proof.LeafBytes E}
   · simp [h]
 
 set_option maxHeartbeats 4000000 in
-theorem multi_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
-    (ret : surface.Returns FI HI) (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (hasher : H)
+theorem multi_completeness_true {F H D E PT NT PHT : Type}
+    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    {AE : core.convert.AsRef E (Slice Std.U8)} (ret : surface.CryptoReturns FI CHI)
+    (ne_ok : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne a b = ok v)
+    (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (hasher : merkle.hasher.Standard H)
     (input : claims.inputs.MultiCompleteness F E) :
-    claims.multi_completeness FI HI AE hasher input ⦃ r => r = true ⦄ := by
-  have law := surface.lawful ret hasher
+    claims.multi_completeness FI CHI AE hasher input ⦃ r => r = true ⦄ := by
+  have sret := surface.standard_returns ret
+  have law := surface.lawful sret hasher
+  have eq_ok := ret.eq
   obtain ⟨inactive, elementsV, chosenV⟩ := input
   unfold claims.multi_completeness
   dsimp only
@@ -173,10 +216,11 @@ theorem multi_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
       Slice.from (chosen.val.map Prod.fst) (by simp)
     have hSv : S.val = chosen.val.map Prod.fst := Slice.from_val _ _
     have hSL : S.val.map (fun x => x.1) = L := by rw [hSv, List.map_map]; rfl
-    have hpk' : FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI
+    have hpk' : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI
+        (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI)
         { hasher, family := () } leaves = ok (some peaks) := by
       rw [← hpk]; exact Classical.choose_spec (law.peaks_ok leaves)
-    obtain ⟨r0, hr0, hps⟩ := spec_exists (surface.multi_proof_positions.reads ret hasher law el
+    obtain ⟨r0, hr0, hps⟩ := spec_exists (surface.multi_proof_positions.reads sret hasher law el
       (leaves, ()) S peaks hpk' hvalid hsmall
       (by show S.val.length < _; rw [hSv, List.length_map]; scalar_tac)
       (by show S.val.length ≠ 0; rw [hSv, List.length_map]; exact hne) (by rw [hSL]; exact hascL)
@@ -196,7 +240,7 @@ theorem multi_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
         hpsperm.subset (List.mem_map_of_mem hq)
       obtain ⟨e, he, he1⟩ := List.mem_map.mp hq'
       exact ⟨e.2, he1 ▸ hlook e ((peakReadsN_sublist law el L peaks.val 0).subset he)⟩
-    step with surface.honest_multi_proof.spec HI.commonware_cryptographyDigestInst leaves inactive
+    step with surface.honest_multi_proof.spec CHI.DigestInst leaves inactive
       chosen sorted_positions.deref sorted_digests.deref S hSv ps hr0 (sorted_of_asc _ hasc) hall
       as ⟨ o, ds, ho, hds ⟩
     rw [ho]
@@ -210,7 +254,7 @@ theorem multi_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
       simp only [List.length_map] at this
       simp only [alloc.vec.Vec.length]; omega
     obtain ⟨mi, hmi, hmipost⟩ := spec_exists (surface.multi_inputs.some
-      (DI := HI.commonware_cryptographyDigestInst) ae
+      (DI := CHI.DigestInst) ae
       { leaves := (leaves, ()), inactive_peaks := inactive, digests := ds } chosen S hSv ps hr0
       hdslen)
     obtain ⟨Lv, Xv, Qv, rfl, hLv, hXv, hQv⟩ := hmipost
@@ -257,7 +301,24 @@ theorem multi_completeness_true {AE : core.convert.AsRef E (Slice Std.U8)}
     rw [hml, Option.bind_some, hel'] at hmo'
     simp only [honestRootN] at hroot
     rw [hroot] at hmo'
-    exact surface.verify_multi_inclusion.accepts ret ae _ hasher chosen honest hne Lv Xv Qv honest
-      hmi (hmo.trans (by rw [hmo'])) heqr
+    -- the proof's digests are honest nodes', which equal themselves
+    have hrefl : ∀ d ∈ ds.val, _ := fun d hd => b3_post ‹b3 = true› d (by
+      rw [hds] at hd
+      obtain ⟨q, -, hq⟩ := List.mem_filterMap.mp hd
+      simpa using lookupN_mem _ _ _ _ hq)
+    -- and those that the verifier rebuilds
+    have hwit : ∀ l, peaksF law leaves = some l →
+        multi_bridge.AgreePeaks law (leafBytes_blanket ae') inputs l.val 0 := by
+      intro l hpl
+      obtain rfl := Option.some.inj (hpk.symm.trans hpl)
+      exact multi_bridge.agreePeaks_reads law (leafBytes_blanket ae') els' inputs entries hl hc
+        (by simpa [els'] using hels) peaks.val 0 0 leaves.val hvalid (by simp [els', hleaves])
+        (Nat.zero_le _)
+        (fun j hj _ => ⟨Nat.zero_le _, by
+          have hj' : j < chosen.length := by simpa [inputs, Slice.length, deref_val, hLv] using hj
+          have := (hsel j hj' (Nat.zero_le _)).1
+          simpa [inputs, deref_val, hLv, hleaves] using this⟩) hent
+    exact surface.verify_multi_inclusion.accepts ret ne_ok ae _ hasher chosen honest hne
+      (by scalar_tac) Lv Xv Qv honest hmi (hmo.trans (by rw [hmo'])) heqr hrefl hwit
 
 end commonware_storage.merkle.formal

@@ -18,7 +18,7 @@ trusted.
 open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal.range_complete
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 open commonware_storage.merkle.formal
 
 variable {N D : Type _} {H : element.Nodes N D} {A : core.convert.AsRef D (Slice Std.U8)}

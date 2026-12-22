@@ -20,7 +20,7 @@ set_option linter.unusedSimpArgs false
 open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal.prover
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 open commonware_storage.merkle.formal
 open commonware_storage.merkle.formal.range_complete
 
@@ -49,13 +49,13 @@ inductive Run (FI : merkle.Family F PT NT PHT) : PT → Std.U64 → List element
 theorem peaks_loop.spec_run (next : ∀ it, ∃ v, (NX FI) it = ok v) :
     ∀ (m : Nat) (it : PT) (start : Std.U64) (peaks : alloc.vec.Vec element.Peak),
       peaks.length + m = 64 →
-      FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks_loop FI it start peaks
+      FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop FI it start peaks
         ⦃ o => ∀ l, o = some l → ∃ ps, l.val = peaks.val ++ ps ∧ Run FI it start ps ⦄ := by
   intro m
   induction m with
   | zero =>
     intro it start peaks hm
-    rw [FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks_loop]
+    rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
     obtain ⟨⟨o, it'⟩, ho⟩ := next it
     simp only [ho, bind_ok]
     cases o with
@@ -69,7 +69,7 @@ theorem peaks_loop.spec_run (next : ∀ it, ∃ v, (NX FI) it = ok v) :
       simp [this]
   | succ m ih =>
     intro it start peaks hm
-    rw [FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks_loop]
+    rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
     obtain ⟨⟨o, it'⟩, ho⟩ := next it
     simp only [ho, bind_ok]
     cases o with
@@ -128,19 +128,19 @@ theorem location_ge_eq (a b : merkle.location.Location F) :
   simp only [Bool.or_eq_true, decide_eq_true_eq, compare_gt_iff_gt]
   constructor <;> intro h <;> omega
 
-local notation "NI" => merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes
+local notation "NI" => merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes
 
 section Subtrees
 
 variable {A : core.convert.AsRef D (Slice Std.U8)} {hasher : H}
-  (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.proof.FamilyNodes F H))
+  (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
 
 /-- The family's children of a position are those of `FamilyNodes`. -/
 theorem family_children_eq (p : Std.U64) (h : Std.U32) (lp rp : merkle.position.Position F)
     (hc : FI.children (p, ()) h = ok (lp, rp)) : childrenN law p h.val = (lp.1, rp.1) := by
   rw [childrenN_eq]
   have e := children_eq law p h
-  simp only [merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.children,
+  simp only [merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.children,
     merkle.position.Position.new, Std.bind_ok, hc,
     merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref] at e
   obtain ⟨l, _⟩ := lp; obtain ⟨r, _⟩ := rp
@@ -471,18 +471,18 @@ theorem exists_over : ∀ (ps : List element.Peak) (x n s e : Nat), ValidFrom ps
 section Plan
 
 variable {A : core.convert.AsRef D (Slice Std.U8)} {hasher : H}
-  (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.proof.FamilyNodes F H))
+  (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
   (ret : surface.Returns FI HI)
 
 include ret in
 /-- A leaf count at which `FamilyNodes::peaks` lists peaks is a valid size, and the family's
 iterator of peaks at it runs through those peaks. -/
 theorem peaks_some_run (v : Std.U64) (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI
       { hasher, family := () } v = ok (some l)) :
     ∃ size it, merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from FI (v, ()) =
       ok (.Ok size) ∧ FI.peaks size = ok it ∧ Run FI it 0#u64 l.val := by
-  unfold FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks at hp
+  unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks at hp
   obtain ⟨r, hr, -⟩ := spec_exists (surface.position_try_from.spec ret (v, ()))
   rw [surface.location_new_eq, Std.bind_ok, hr] at hp
   cases r with
@@ -502,7 +502,7 @@ include ret in
 /-- `RangePlan::new` of a nonempty range within a leaf count at which `FamilyNodes::peaks` lists
 peaks sorts those peaks around the range and collects the siblings `sibsN` lists. -/
 theorem range_plan_new.spec (v s e : Std.U64) (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI
       { hasher, family := () } v = ok (some l))
     (valid : ValidFrom l.val 0 v.val) (small : l.length ≤ 64)
     (hse : s.val < e.val) (hev : e.val ≤ v.val) (room : v.val ≤ Std.Usize.max) :
@@ -519,7 +519,7 @@ theorem range_plan_new.spec (v s e : Std.U64) (l : alloc.vec.Vec element.Peak)
   obtain ⟨size, it, htf, hit, run⟩ := peaks_some_run ret v l hp
   have hfl := filters_length s.val e.val l.val
   unfold merkle.proof.RangePlan.new
-  rw [location_ge_eq]
+  rw [range_bridge.location_range_is_empty_eq]
   simp only [Std.bind_ok, show ¬(e.val ≤ s.val) by omega, decide_false, Bool.false_eq_true,
     ite_false]
   rw [surface.location_gt_eq]
@@ -536,7 +536,8 @@ theorem range_plan_new.spec (v s e : Std.U64) (l : alloc.vec.Vec element.Peak)
   step*
   · rw [b2_post]; intro h; apply hne
     simpa [alloc.vec.Vec.length] using h
-  · have hw := validFrom_width l.val 0 v.val valid
+  · step with SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter.spec as ⟨iter1, iter1_post, iter1_post1⟩
+    have hw := validFrom_width l.val 0 v.val valid
     have hwf := width_filter_le (IsOver s.val e.val) l.val
     have hd : iter1.slice.val.drop iter1.i = (l.val.filter (IsOver s.val e.val)).map toSub := by
       rw [iter1_post, iter1_post1, deref_val, ho]; simp
@@ -569,8 +570,8 @@ omit ret in
 theorem hasher_fold_eq (a b : D) : HI.fold hasher a b = ok (foldF law a b) := by
   have := fold.spec law a b
   obtain ⟨d, hd, hp⟩ := spec_exists this
-  simp only [merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes,
-    merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.fold] at hd
+  simp only [merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes,
+    merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.fold] at hd
   rw [hd, hp]
 
 omit law ret in
@@ -619,243 +620,15 @@ end Plan
 
 /-! ## Building the proof -/
 
-section Build
-
-variable {A : core.convert.AsRef D (Slice Std.U8)} {hasher : H}
-  (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.proof.FamilyNodes F H))
-  {T : Type _}
-  (NC : core.ops.function.Fn T (merkle.position.Position F) (core.result.Result D (merkle.Error F)))
-  (node : T)
-
-/-- `node` returns the digest `d` for each position `p`. -/
-def Reads (ps : List (merkle.position.Position F)) (ds : List D) : Prop :=
-  List.Forall₂ (fun p d => NC.call node p = ok (.Ok d)) ps ds
-
-theorem reads_length {ps : List (merkle.position.Position F)} {ds : List D}
-    (h : Reads NC node ps ds) : ds.length = ps.length := (List.Forall₂.length_eq h).symm
-
-theorem push_positions_loop.spec : ∀ (m : Nat)
-    (iter : core.slice.iter.Iter (merkle.position.Position F)) (digests : alloc.vec.Vec D)
-    (ds : List D), iter.slice.length - iter.i = m →
-    Reads NC node (iter.slice.val.drop iter.i) ds → digests.length + ds.length ≤ Std.Usize.max →
-    merkle.proof.push_positions_loop NC iter node digests ⦃ r =>
-      r.1 = .Ok () ∧ r.2.val = digests.val ++ ds ⦄ := by
-  intro m
-  induction m with
-  | zero =>
-    intro iter digests ds hm hr _
-    rw [merkle.proof.push_positions_loop]
-    step as ⟨o, iter1, ho, _, _⟩
-    have hnone : (iter.slice.val)[iter.i]? = none := by
-      rw [List.getElem?_eq_none]; simp only [Slice.length] at hm; omega
-    have : iter.slice.val.drop iter.i = [] := by
-      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
-    rw [this] at hr
-    cases hr
-    rw [ho, hnone]
-    simp
-  | succ m ih =>
-    intro iter digests ds hm hr hroom
-    rw [merkle.proof.push_positions_loop]
-    step as ⟨o, iter1, ho, hs1, hi1⟩
-    have hlt : iter.i < iter.slice.val.length := by simp only [Slice.length] at hm; omega
-    rw [ho, List.getElem?_eq_getElem hlt]
-    simp only
-    rw [List.drop_eq_getElem_cons hlt] at hr
-    obtain ⟨d, ds', hd, hr', rfl⟩ : ∃ d ds', NC.call node iter.slice.val[iter.i] = ok (.Ok d) ∧
-        Reads NC node (iter.slice.val.drop (iter.i + 1)) ds' ∧ ds = d :: ds' := by
-      cases hr with
-      | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
-    rw [hd]
-    simp only [Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch]
-    have hi1' : iter1.i = iter.i + 1 := by rw [hi1]; simp [Slice.length, hlt]
-    simp only [List.length_cons] at hroom
-    step as ⟨digests1, hd1⟩
-    step with ih iter1 digests1 ds' (by rw [hs1, hi1']; simp only [Slice.length] at hm ⊢; omega)
-      (by rw [hs1, hi1']; exact hr')
-      (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega) as ⟨r, hr1, hr2⟩
-    exact ⟨hr1, by rw [hr2, hd1]; simp⟩
-
-theorem push_subtrees_loop.spec : ∀ (m : Nat)
-    (iter : core.slice.iter.Iter (merkle.proof.Subtree F)) (digests : alloc.vec.Vec D)
-    (ds : List D), iter.slice.length - iter.i = m →
-    Reads NC node ((iter.slice.val.drop iter.i).map (·.pos)) ds →
-    digests.length + ds.length ≤ Std.Usize.max →
-    merkle.proof.push_subtrees_loop NC iter node digests ⦃ r =>
-      r.1 = .Ok () ∧ r.2.val = digests.val ++ ds ⦄ := by
-  intro m
-  induction m with
-  | zero =>
-    intro iter digests ds hm hr _
-    rw [merkle.proof.push_subtrees_loop]
-    step as ⟨o, iter1, ho, _, _⟩
-    have hnone : (iter.slice.val)[iter.i]? = none := by
-      rw [List.getElem?_eq_none]; simp only [Slice.length] at hm; omega
-    have : iter.slice.val.drop iter.i = [] := by
-      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
-    rw [this] at hr
-    cases hr
-    rw [ho, hnone]
-    simp
-  | succ m ih =>
-    intro iter digests ds hm hr hroom
-    rw [merkle.proof.push_subtrees_loop]
-    step as ⟨o, iter1, ho, hs1, hi1⟩
-    have hlt : iter.i < iter.slice.val.length := by simp only [Slice.length] at hm; omega
-    rw [ho, List.getElem?_eq_getElem hlt]
-    simp only
-    rw [List.drop_eq_getElem_cons hlt, List.map_cons] at hr
-    obtain ⟨d, ds', hd, hr', rfl⟩ : ∃ d ds', NC.call node iter.slice.val[iter.i].pos = ok (.Ok d) ∧
-        Reads NC node ((iter.slice.val.drop (iter.i + 1)).map (·.pos)) ds' ∧ ds = d :: ds' := by
-      cases hr with
-      | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
-    rw [hd]
-    simp only [Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch]
-    have hi1' : iter1.i = iter.i + 1 := by rw [hi1]; simp [Slice.length, hlt]
-    simp only [List.length_cons] at hroom
-    step as ⟨digests1, hd1⟩
-    step with ih iter1 digests1 ds' (by rw [hs1, hi1']; simp only [Slice.length] at hm ⊢; omega)
-      (by rw [hs1, hi1']; exact hr')
-      (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega) as ⟨r, hr1, hr2⟩
-    exact ⟨hr1, by rw [hr2, hd1]; simp⟩
-
-theorem fold_subtrees_loop.spec : ∀ (m : Nat)
-    (iter : core.slice.iter.Iter (merkle.proof.Subtree F)) (acc : D)
-    (ds : List D), iter.slice.length - iter.i = m →
-    Reads NC node ((iter.slice.val.drop iter.i).map (·.pos)) ds →
-    merkle.proof.fold_subtrees_loop HI NC iter hasher node acc ⦃ r =>
-      r = .Ok (ds.foldl (foldF law) acc) ⦄ := by
-  intro m
-  induction m with
-  | zero =>
-    intro iter acc ds hm hr
-    rw [merkle.proof.fold_subtrees_loop]
-    step as ⟨o, iter1, ho, _, _⟩
-    have hnone : (iter.slice.val)[iter.i]? = none := by
-      rw [List.getElem?_eq_none]; simp only [Slice.length] at hm; omega
-    have : iter.slice.val.drop iter.i = [] := by
-      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
-    rw [this] at hr
-    cases hr
-    rw [ho, hnone]
-    simp
-  | succ m ih =>
-    intro iter acc ds hm hr
-    rw [merkle.proof.fold_subtrees_loop]
-    step as ⟨o, iter1, ho, hs1, hi1⟩
-    have hlt : iter.i < iter.slice.val.length := by simp only [Slice.length] at hm; omega
-    rw [ho, List.getElem?_eq_getElem hlt]
-    simp only
-    rw [List.drop_eq_getElem_cons hlt, List.map_cons] at hr
-    obtain ⟨d, ds', hd, hr', rfl⟩ : ∃ d ds', NC.call node iter.slice.val[iter.i].pos = ok (.Ok d) ∧
-        Reads NC node ((iter.slice.val.drop (iter.i + 1)).map (·.pos)) ds' ∧ ds = d :: ds' := by
-      cases hr with
-      | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
-    rw [hd]
-    simp only [Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch, hasher_fold_eq law]
-    have hi1' : iter1.i = iter.i + 1 := by rw [hi1]; simp [Slice.length, hlt]
-    step with ih iter1 _ ds' (by rw [hs1, hi1']; simp only [Slice.length] at hm ⊢; omega)
-      (by rw [hs1, hi1']; exact hr') as ⟨r, hr1⟩
-    rw [hr1]; simp
-
-/-- Bagging from the newest: `ds` folded from the right into `acc`. -/
-theorem bag_positions_loop.spec (positions : Slice (merkle.position.Position F)) :
-    ∀ (i : Std.Usize) (acc : D) (ds : List D), i.val ≤ positions.length →
-    Reads NC node (positions.val.take i.val) ds →
-    merkle.proof.bag_positions_loop HI NC hasher node positions acc i ⦃ r =>
-      r = .Ok (ds.foldr (fun d a => foldF law d a) acc) ⦄ := by
-  intro i
-  induction h : i.val generalizing i with
-  | zero =>
-    intro acc ds hi hr
-    rw [merkle.proof.bag_positions_loop]
-    have : ¬ i > 0#usize := by scalar_tac
-    simp only [this, ite_false]
-    simp only [List.take_zero] at hr
-    cases hr
-    simp
-  | succ k ih =>
-    intro acc ds hi hr
-    rw [merkle.proof.bag_positions_loop]
-    have : i > 0#usize := by scalar_tac
-    simp only [this, ite_true]
-    have hk : k < positions.val.length := by simp only [Slice.length] at hi; omega
-    obtain ⟨ds', d, hr', hd, rfl⟩ : ∃ ds' d, Reads NC node (positions.val.take k) ds' ∧
-        NC.call node positions.val[k] = ok (.Ok d) ∧ ds = ds' ++ [d] := by
-      have h1 := List.forall₂_take k hr
-      have h2 := List.forall₂_drop k hr
-      rw [List.take_take, Nat.min_eq_left (by omega)] at h1
-      rw [List.drop_take, show k + 1 - k = 1 by omega, List.drop_eq_getElem_cons hk,
-        List.take_succ_cons, List.take_zero] at h2
-      generalize hx : ds.drop k = x at h2
-      cases h2 with
-      | cons h3 h4 =>
-        cases h4
-        refine ⟨_, _, h1, h3, ?_⟩
-        rw [← hx, List.take_append_drop]
-    step as ⟨i1, hi1⟩
-    step as ⟨p, hp⟩
-    have hi1k : i1.val = k := by omega
-    have hpk : p = positions.val[k] := by rw [hp]; simp [hi1k]
-    rw [hpk, hd]
-    simp only [Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch, hasher_fold_eq law]
-    step with ih i1 hi1k (foldF law d acc) ds' (by omega) hr' as ⟨r, hr1⟩
-    rw [hr1]; simp
-
-theorem push_positions.spec (positions : Slice (merkle.position.Position F))
-    (digests : alloc.vec.Vec D) (ds : List D) (hr : Reads NC node positions.val ds)
-    (room : digests.length + ds.length ≤ Std.Usize.max) :
-    merkle.proof.push_positions FI NC node positions digests ⦃ r =>
-      r.1 = .Ok () ∧ r.2.val = digests.val ++ ds ⦄ := by
-  unfold merkle.proof.push_positions
-  step as ⟨iter, hit, hit0⟩
-  exact push_positions_loop.spec NC node _ iter digests ds rfl (by simpa [hit, hit0] using hr) room
-
-theorem push_subtrees.spec (subtrees : Slice (merkle.proof.Subtree F))
-    (digests : alloc.vec.Vec D) (ds : List D) (hr : Reads NC node (subtrees.val.map (·.pos)) ds)
-    (room : digests.length + ds.length ≤ Std.Usize.max) :
-    merkle.proof.push_subtrees FI NC node subtrees digests ⦃ r =>
-      r.1 = .Ok () ∧ r.2.val = digests.val ++ ds ⦄ := by
-  unfold merkle.proof.push_subtrees
-  step as ⟨iter, hit, hit0⟩
-  exact push_subtrees_loop.spec NC node _ iter digests ds rfl (by simpa [hit, hit0] using hr) room
-
-theorem fold_subtrees.spec (acc : D) (subtrees : Slice (merkle.proof.Subtree F)) (ds : List D)
-    (hr : Reads NC node (subtrees.val.map (·.pos)) ds) :
-    merkle.proof.fold_subtrees FI HI NC hasher node acc subtrees ⦃ r =>
-      r = .Ok (ds.foldl (foldF law) acc) ⦄ := by
-  unfold merkle.proof.fold_subtrees
-  step as ⟨iter, hit, hit0⟩
-  exact fold_subtrees_loop.spec law NC node _ iter acc ds rfl (by simpa [hit, hit0] using hr)
-
-theorem bag_positions.spec (acc : D) (positions : Slice (merkle.position.Position F)) (ds : List D)
-    (hr : Reads NC node positions.val ds) :
-    merkle.proof.bag_positions FI HI NC hasher node acc positions ⦃ r =>
-      r = .Ok (ds.foldr (fun d a => foldF law d a) acc) ⦄ := by
-  unfold merkle.proof.bag_positions
-  exact bag_positions_loop.spec law NC node positions _ acc ds (by simp [Slice.length])
-    (by simpa [Slice.len] using hr)
-
-end Build
-
 section Proof
 
 variable {A : core.convert.AsRef D (Slice Std.U8)} {hasher : H}
-  (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.proof.FamilyNodes F H))
+  (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
   {T : Type _} (GI : core.ops.function.Fn T (merkle.position.Position F) (Option D)) (g : T)
-
-local notation "NodeI" => merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError FI HI GI
 
 /-- `get_node` supplies the digest `d` at each position `p`. -/
 def Gets (ps : List (merkle.position.Position F)) (ds : List D) : Prop :=
   List.Forall₂ (fun p d => GI.call g p = ok (some d)) ps ds
-
-theorem gets_reads {ps : List (merkle.position.Position F)} {ds : List D} (h : Gets GI g ps ds) :
-    Reads (NodeI) g ps ds := by
-  refine List.Forall₂.imp (fun p d hp => ?_) h
-  simp [merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError,
-    merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
-    hp, core.option.Option.ok_or]
 
 theorem bagList_append (z : D) : ∀ (xs : List D),
     bagList law (xs ++ [z]) = some (xs.foldr (fun d a => foldF law d a) z) := by
@@ -889,124 +662,609 @@ theorem forall₂_snoc {α β : Type _} {R : α → β → Prop} : ∀ (l : List
       obtain ⟨ds', d, h3, h4, rfl⟩ := ih a _ h2
       exact ⟨_ :: ds', d, List.Forall₂.cons h1 h3, h4, rfl⟩
 
+-- The closure states are pairs: let rewriting see through their type names.
+set_option allowUnsafeReducibility true in
+attribute [local reducible] merkle.proof.Blueprint.build_proof.closure_1
+  merkle.proof.Blueprint.build_proof.closure_2
+
+theorem node_call_eq {p : merkle.position.Position F} {d : D} (h : GI.call g p = ok (some d)) :
+    merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call
+      FI HI GI g p = ok (.Ok d) := by
+  simp [merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
+    h, core.option.Option.ok_or]
+
+theorem slice_next_some {α : Type _} (it : core.slice.iter.Iter α)
+    (h : it.i < it.slice.val.length) :
+    core.slice.iter.IteratorSliceIter.next it =
+      ok (some it.slice.val[it.i], { it with i := it.i + 1 }) := by
+  simp only [core.slice.iter.IteratorSliceIter.next, Slice.len_val, h, ↓reduceDIte]
+  rfl
+
+theorem slice_next_none {α : Type _} (it : core.slice.iter.Iter α)
+    (h : ¬ it.i < it.slice.val.length) :
+    core.slice.iter.IteratorSliceIter.next it = ok (none, it) := by
+  simp only [core.slice.iter.IteratorSliceIter.next, Slice.len_val, h, ↓reduceDIte]
+
+/-- The iterator over individual_positions: the positions of the subtrees, then the listed positions. -/
+local notation:max "positionsNext" FI:max =>
+  core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next
+    (core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator
+      (core.iter.traits.iterator.IteratorSliceIter (merkle.proof.Subtree _))
+      (merkle.proof.Blueprint.individual_positions.closure.Insts.CoreOpsFunctionFnMutTupleShared0SubtreePosition FI))
+    (core.iter.adapters.copied.Copied.Insts.CoreIterTraitsIteratorIterator
+      (core.iter.traits.iterator.IteratorSliceIter (merkle.position.Position _))
+      (merkle.position.Position.Insts.CoreMarkerCopy FI))
+
+theorem positions_next_some (itB : core.slice.iter.Iter (merkle.position.Position F))
+    (h : itB.i < itB.slice.val.length) :
+    positionsNext FI ⟨none, ⟨itB⟩⟩ =
+      ok (some itB.slice.val[itB.i], ⟨none, ⟨{ itB with i := itB.i + 1 }⟩⟩) := by
+  simp [core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next,
+    core.iter.adapters.copied.Copied.Insts.CoreIterTraitsIteratorIterator.next,
+    slice_next_some itB h]
+
+theorem positions_next_none (itB : core.slice.iter.Iter (merkle.position.Position F))
+    (h : ¬ itB.i < itB.slice.val.length) :
+    positionsNext FI ⟨none, ⟨itB⟩⟩ = ok (none, ⟨none, ⟨itB⟩⟩) := by
+  simp [core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next,
+    core.iter.adapters.copied.Copied.Insts.CoreIterTraitsIteratorIterator.next,
+    slice_next_none itB h]
+
+theorem positions_next_subtree (itA : core.slice.iter.Iter (merkle.proof.Subtree F))
+    (b : core.iter.adapters.copied.Copied (core.slice.iter.Iter (merkle.position.Position F)))
+    (h : itA.i < itA.slice.val.length) :
+    positionsNext FI ⟨some ⟨itA, ()⟩, b⟩ =
+      ok (some itA.slice.val[itA.i].pos, ⟨some ⟨{ itA with i := itA.i + 1 }, ()⟩, b⟩) := by
+  simp [core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next,
+    core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next,
+    merkle.proof.Blueprint.individual_positions.closure.Insts.CoreOpsFunctionFnMutTupleShared0SubtreePosition,
+    merkle.proof.Blueprint.individual_positions.closure.Insts.CoreOpsFunctionFnMutTupleShared0SubtreePosition.call_mut,
+    slice_next_some itA h]
+
+theorem positions_next_subtrees_done (itA : core.slice.iter.Iter (merkle.proof.Subtree F))
+    (b : core.iter.adapters.copied.Copied (core.slice.iter.Iter (merkle.position.Position F)))
+    (h : ¬ itA.i < itA.slice.val.length) :
+    positionsNext FI ⟨some ⟨itA, ()⟩, b⟩ = positionsNext FI ⟨none, b⟩ := by
+  simp [core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next,
+    core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next,
+    slice_next_none itA h]
+
+/-- Left-folding `rest.iter().try_fold(acc, |acc, sub| node(sub.pos).map(|d| hasher.fold(&acc, &d)))`. -/
+theorem try_fold_subtrees_loop.spec : ∀ (m : Nat)
+    (iter : core.slice.iter.Iter (merkle.proof.Subtree F)) (acc : D) (ds : List D),
+    iter.slice.length - iter.i = m →
+    Gets GI g ((iter.slice.val.drop iter.i).map (·.pos)) ds →
+    core.iter.traits.iterator.Iterator.try_fold_loop
+      (core.iter.traits.iterator.IteratorSliceIter (merkle.proof.Subtree F))
+      (merkle.proof.Blueprint.build_proof.closure_1.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0SubtreeResultClause1_DigestError FI HI GI)
+      (core.result.Result.Insts.CoreOpsTry_traitTry D (merkle.Error F))
+      rfl iter acc ((g, hasher) : merkle.proof.Blueprint.build_proof.closure_1 F H T PT NT PHT D) ⦃ r => r.1 = .Ok (ds.foldl (foldF law) acc) ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro iter acc ds hm hr
+    erw [core.iter.traits.iterator.Iterator.try_fold_loop_eq]
+    simp only [core.iter.traits.iterator.IteratorSliceIter]
+    step as ⟨o, iter1, ho, _, _⟩
+    have hnone : (iter.slice.val)[iter.i]? = none := by
+      rw [List.getElem?_eq_none]; simp only [Slice.length] at hm; omega
+    have : iter.slice.val.drop iter.i = [] := by
+      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
+    rw [this] at hr
+    cases hr
+    rw [ho, hnone]
+    simp [core.result.Result.Insts.CoreOpsTry_traitTry,
+      core.result.Result.Insts.CoreOpsTry_traitTry.from_output]
+  | succ m ih =>
+    intro iter acc ds hm hr
+    erw [core.iter.traits.iterator.Iterator.try_fold_loop_eq]
+    simp only [core.iter.traits.iterator.IteratorSliceIter]
+    step as ⟨o, iter1, ho, hs1, hi1⟩
+    have hlt : iter.i < iter.slice.val.length := by simp only [Slice.length] at hm; omega
+    rw [ho, List.getElem?_eq_getElem hlt]
+    simp only
+    rw [List.drop_eq_getElem_cons hlt, List.map_cons] at hr
+    obtain ⟨d, ds', hd, hr', rfl⟩ : ∃ d ds', GI.call g iter.slice.val[iter.i].pos = ok (some d) ∧
+        Gets GI g ((iter.slice.val.drop (iter.i + 1)).map (·.pos)) ds' ∧ ds = d :: ds' := by
+      cases hr with
+      | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+    have hcall : merkle.proof.Blueprint.build_proof.closure_1.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0SubtreeResultClause1_DigestError.call_mut
+        FI HI GI (g, hasher) (acc, iter.slice.val[iter.i]) = ok (.Ok (foldF law acc d), (g, hasher)) := by
+      simp [merkle.proof.Blueprint.build_proof.closure_1.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0SubtreeResultClause1_DigestError,
+        merkle.proof.Blueprint.build_proof.closure_1.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0SubtreeResultClause1_DigestError.call_mut,
+        merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
+        merkle.proof.Blueprint.build_proof.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleClause1_DigestClause1_Digest,
+        merkle.proof.Blueprint.build_proof.closure_1.closure.Insts.CoreOpsFunctionFnOnceTupleClause1_DigestClause1_Digest.call_once,
+        hd, core.option.Option.ok_or, core.result.Result.map, hasher_fold_eq law]
+    erw [hcall]
+    simp only [Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry_traitTry, branch_ok_eq]
+    have hi1' : iter1.i = iter.i + 1 := by rw [hi1]; simp [Slice.length, hlt]
+    exact ih iter1 (foldF law acc d) ds' (by rw [hs1, hi1']; simp only [Slice.length] at hm ⊢; omega)
+      (by rw [hs1, hi1']; exact hr')
+
+theorem try_fold_subtrees.spec (iter : core.slice.iter.Iter (merkle.proof.Subtree F)) (acc : D)
+    (ds : List D) (hr : Gets GI g ((iter.slice.val.drop iter.i).map (·.pos)) ds) :
+    core.iter.traits.iterator.Iterator.try_fold.default
+      (core.iter.traits.iterator.IteratorSliceIter (merkle.proof.Subtree F))
+      (merkle.proof.Blueprint.build_proof.closure_1.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0SubtreeResultClause1_DigestError FI HI GI)
+      (core.result.Result.Insts.CoreOpsTry_traitTry D (merkle.Error F))
+      iter acc (g, hasher) ⦃ r => r.1 = .Ok (ds.foldl (foldF law) acc) ⦄ := by
+  unfold core.iter.traits.iterator.Iterator.try_fold.default
+  rw [dif_pos rfl]
+  exact try_fold_subtrees_loop.spec law GI g _ iter acc ds rfl hr
+
+/-- Right-folding `rest.iter().rev().try_fold(acc, |acc, &pos| node(pos).map(|d| hasher.fold(&d, &acc)))`. -/
+theorem rev_try_fold_positions_loop.spec : ∀ (m : Nat)
+    (iter : core.slice.iter.Iter (merkle.position.Position F)) (acc : D) (ds : List D),
+    iter.i = 0 → iter.slice.val.length = m →
+    Gets GI g iter.slice.val ds →
+    core.iter.traits.iterator.Iterator.try_fold_loop
+      (core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator
+        (core.slice.iter.Iter.Insts.CoreIterTraitsDouble_endedDoubleEndedIteratorSharedT (merkle.position.Position F)))
+      (merkle.proof.Blueprint.build_proof.closure_2.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0PositionResultClause1_DigestError FI HI GI)
+      (core.result.Result.Insts.CoreOpsTry_traitTry D (merkle.Error F))
+      rfl ⟨iter⟩ acc ((g, hasher) : merkle.proof.Blueprint.build_proof.closure_2 F H T PT NT PHT D) ⦃ r => r.1 = .Ok (ds.foldr (fun d a => foldF law d a) acc) ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro iter acc ds hi hm hr
+    erw [core.iter.traits.iterator.Iterator.try_fold_loop_eq]
+    have hempty : iter.slice.val = [] := List.eq_nil_of_length_eq_zero hm
+    rw [hempty] at hr
+    cases hr
+    simp [core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.next,
+      core.slice.iter.Iter.Insts.CoreIterTraitsDouble_endedDoubleEndedIteratorSharedT,
+      core.slice.iter.IteratorSliceIter.next_back, hempty,
+      core.result.Result.Insts.CoreOpsTry_traitTry,
+      core.result.Result.Insts.CoreOpsTry_traitTry.from_output]
+  | succ m ih =>
+    intro iter acc ds hi hm hr
+    erw [core.iter.traits.iterator.Iterator.try_fold_loop_eq]
+    have hlt : iter.i < iter.slice.val.length := by omega
+    have hsplit : iter.slice.val = iter.slice.val.take m ++ [iter.slice.val[m]'(by omega)] := by
+      have := List.take_append_drop m iter.slice.val
+      have hd : iter.slice.val.drop m = [iter.slice.val[m]'(by omega)] := by
+        rw [List.drop_eq_getElem_cons (by omega), List.drop_of_length_le (by omega)]
+      rw [hd] at this; exact this.symm
+    rw [hsplit] at hr
+    obtain ⟨ds', d, hr', hd, rfl⟩ := forall₂_snoc _ _ _ hr
+    have hltm : iter.i < m + 1 := by omega
+    have hnb : (core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator
+        (core.slice.iter.Iter.Insts.CoreIterTraitsDouble_endedDoubleEndedIteratorSharedT (merkle.position.Position F))).next ⟨iter⟩ =
+        ok (some (iter.slice.val[m]'(by omega)), ⟨{ iter with slice := Slice.from (iter.slice.val.take m) (by have := iter.slice.property; simp only [List.length_take]; omega) }⟩) := by
+      simp [core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.next,
+        core.slice.iter.Iter.Insts.CoreIterTraitsDouble_endedDoubleEndedIteratorSharedT,
+        core.slice.iter.IteratorSliceIter.next_back, hm, hltm]
+    rw [hnb]
+    simp only [Std.bind_ok, Std.uncurry_apply_pair]
+    have hcall : merkle.proof.Blueprint.build_proof.closure_2.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0PositionResultClause1_DigestError.call_mut
+        FI HI GI (g, hasher) (acc, iter.slice.val[m]'(by omega)) = ok (.Ok (foldF law d acc), (g, hasher)) := by
+      simp [merkle.proof.Blueprint.build_proof.closure_2.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0PositionResultClause1_DigestError,
+        merkle.proof.Blueprint.build_proof.closure_2.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0PositionResultClause1_DigestError.call_mut,
+        merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
+        merkle.proof.Blueprint.build_proof.closure_2.closure.Insts.CoreOpsFunctionFnOnceTupleClause1_DigestClause1_Digest,
+        merkle.proof.Blueprint.build_proof.closure_2.closure.Insts.CoreOpsFunctionFnOnceTupleClause1_DigestClause1_Digest.call_once,
+        hd, core.option.Option.ok_or, core.result.Result.map, hasher_fold_eq law]
+    erw [hcall]
+    simp only [Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry_traitTry, branch_ok_eq]
+    have hrec := ih { iter with slice := Slice.from (iter.slice.val.take m) (by have := iter.slice.property; simp only [List.length_take]; omega) }
+      (foldF law d acc) ds' hi (by simp [hm]) (by simpa [Gets] using hr')
+    apply Std.WP.spec_mono hrec
+    intro r hr1
+    rw [hr1]; simp
+
+theorem rev_try_fold_positions.spec (rest : Slice (merkle.position.Position F)) (acc : D)
+    (ds : List D) (hr : Gets GI g rest.val ds) :
+    core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.try_fold
+      (core.slice.iter.Iter.Insts.CoreIterTraitsDouble_endedDoubleEndedIteratorSharedT (merkle.position.Position F))
+      (merkle.proof.Blueprint.build_proof.closure_2.Insts.CoreOpsFunctionFnMutPairClause1_DigestShared0PositionResultClause1_DigestError FI HI GI)
+      (core.result.Result.Insts.CoreOpsTry_traitTry D (merkle.Error F))
+      ⟨{ slice := rest, i := 0 }⟩ acc (g, hasher) ⦃ r => r.1 = .Ok (ds.foldr (fun d a => foldF law d a) acc) ⦄ := by
+  unfold core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.try_fold
+    core.iter.traits.iterator.Iterator.try_fold.default
+  rw [dif_pos rfl]
+  exact rev_try_fold_positions_loop.spec law GI g _ { slice := rest, i := 0 } acc ds rfl rfl hr
+
+/-- Helper for the identical sibling loops in `Blueprint::build_proof`. -/
+theorem build_proof_sib_loop00.spec (l : merkle.location.Location F) (I : Std.Usize) : ∀ (m : Nat)
+    (iter : core.slice.iter.Iter (merkle.position.Position F)) (digests : alloc.vec.Vec D)
+    (ds : List D), iter.slice.length - iter.i = m →
+    Gets GI g (iter.slice.val.drop iter.i) ds → digests.length + ds.length ≤ Std.Usize.max →
+    merkle.proof.Blueprint.build_proof_loop0_loop0 FI HI GI iter l I g digests ⦃ r =>
+      ∃ proof, r = .Ok proof ∧ proof.leaves = l ∧ proof.inactive_peaks = I ∧
+      proof.digests.val = digests.val ++ ds ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro iter digests ds hm hr _
+    rw [merkle.proof.Blueprint.build_proof_loop0_loop0]
+    step as ⟨o, iter1, ho, _, _⟩
+    have hnone : (iter.slice.val)[iter.i]? = none := by
+      rw [List.getElem?_eq_none]; simp only [Slice.length] at hm; omega
+    have : iter.slice.val.drop iter.i = [] := by
+      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
+    rw [this] at hr; cases hr; rw [ho, hnone]; simp
+  | succ m ih =>
+    intro iter digests ds hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop0_loop0]
+    step as ⟨o, iter1, ho, hs1, hi1⟩
+    have hlt : iter.i < iter.slice.val.length := by simp only [Slice.length] at hm; omega
+    rw [ho, List.getElem?_eq_getElem hlt]; simp only
+    rw [List.drop_eq_getElem_cons hlt] at hr
+    obtain ⟨d, ds', hd, hr', rfl⟩ : ∃ d ds', GI.call g iter.slice.val[iter.i] = ok (some d) ∧
+        Gets GI g (iter.slice.val.drop (iter.i + 1)) ds' ∧ ds = d :: ds' := by
+      cases hr with | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+    simp only [merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
+      hd, core.option.Option.ok_or, branch_ok_eq, Std.bind_ok]
+    have hi1' : iter1.i = iter.i + 1 := by rw [hi1]; simp [Slice.length, hlt]
+    simp only [List.length_cons] at hroom
+    step as ⟨digests1, hd1⟩
+    step with ih iter1 digests1 ds' (by rw [hs1, hi1']; simp only [Slice.length] at hm ⊢; omega)
+      (by rw [hs1, hi1']; exact hr')
+      (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega) as ⟨r, proof, h1, h2, h3, h4⟩
+    exact ⟨proof, h1, h2, h3, by rw [h4, hd1]; simp⟩
+
+theorem build_proof_sib_loop01.spec (l : merkle.location.Location F) (I : Std.Usize) : ∀ (m : Nat)
+    (iter : core.slice.iter.Iter (merkle.position.Position F)) (digests : alloc.vec.Vec D)
+    (ds : List D), iter.slice.length - iter.i = m →
+    Gets GI g (iter.slice.val.drop iter.i) ds → digests.length + ds.length ≤ Std.Usize.max →
+    merkle.proof.Blueprint.build_proof_loop0_loop1 FI HI GI iter l I g digests ⦃ r =>
+      ∃ proof, r = .Ok proof ∧ proof.leaves = l ∧ proof.inactive_peaks = I ∧
+      proof.digests.val = digests.val ++ ds ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro iter digests ds hm hr _
+    rw [merkle.proof.Blueprint.build_proof_loop0_loop1]
+    step as ⟨o, iter1, ho, _, _⟩
+    have hnone : (iter.slice.val)[iter.i]? = none := by
+      rw [List.getElem?_eq_none]; simp only [Slice.length] at hm; omega
+    have : iter.slice.val.drop iter.i = [] := by
+      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
+    rw [this] at hr; cases hr; rw [ho, hnone]; simp
+  | succ m ih =>
+    intro iter digests ds hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop0_loop1]
+    step as ⟨o, iter1, ho, hs1, hi1⟩
+    have hlt : iter.i < iter.slice.val.length := by simp only [Slice.length] at hm; omega
+    rw [ho, List.getElem?_eq_getElem hlt]; simp only
+    rw [List.drop_eq_getElem_cons hlt] at hr
+    obtain ⟨d, ds', hd, hr', rfl⟩ : ∃ d ds', GI.call g iter.slice.val[iter.i] = ok (some d) ∧
+        Gets GI g (iter.slice.val.drop (iter.i + 1)) ds' ∧ ds = d :: ds' := by
+      cases hr with | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+    simp only [merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
+      hd, core.option.Option.ok_or, branch_ok_eq, Std.bind_ok]
+    have hi1' : iter1.i = iter.i + 1 := by rw [hi1]; simp [Slice.length, hlt]
+    simp only [List.length_cons] at hroom
+    step as ⟨digests1, hd1⟩
+    step with ih iter1 digests1 ds' (by rw [hs1, hi1']; simp only [Slice.length] at hm ⊢; omega)
+      (by rw [hs1, hi1']; exact hr')
+      (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega) as ⟨r, proof, h1, h2, h3, h4⟩
+    exact ⟨proof, h1, h2, h3, by rw [h4, hd1]; simp⟩
+
+theorem build_proof_sib_loop10.spec (l : merkle.location.Location F) (I : Std.Usize) : ∀ (m : Nat)
+    (iter : core.slice.iter.Iter (merkle.position.Position F)) (digests : alloc.vec.Vec D)
+    (ds : List D), iter.slice.length - iter.i = m →
+    Gets GI g (iter.slice.val.drop iter.i) ds → digests.length + ds.length ≤ Std.Usize.max →
+    merkle.proof.Blueprint.build_proof_loop1_loop0 FI HI GI iter l I g digests ⦃ r =>
+      ∃ proof, r = .Ok proof ∧ proof.leaves = l ∧ proof.inactive_peaks = I ∧
+      proof.digests.val = digests.val ++ ds ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro iter digests ds hm hr _
+    rw [merkle.proof.Blueprint.build_proof_loop1_loop0]
+    step as ⟨o, iter1, ho, _, _⟩
+    have hnone : (iter.slice.val)[iter.i]? = none := by
+      rw [List.getElem?_eq_none]; simp only [Slice.length] at hm; omega
+    have : iter.slice.val.drop iter.i = [] := by
+      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
+    rw [this] at hr; cases hr; rw [ho, hnone]; simp
+  | succ m ih =>
+    intro iter digests ds hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop1_loop0]
+    step as ⟨o, iter1, ho, hs1, hi1⟩
+    have hlt : iter.i < iter.slice.val.length := by simp only [Slice.length] at hm; omega
+    rw [ho, List.getElem?_eq_getElem hlt]; simp only
+    rw [List.drop_eq_getElem_cons hlt] at hr
+    obtain ⟨d, ds', hd, hr', rfl⟩ : ∃ d ds', GI.call g iter.slice.val[iter.i] = ok (some d) ∧
+        Gets GI g (iter.slice.val.drop (iter.i + 1)) ds' ∧ ds = d :: ds' := by
+      cases hr with | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+    simp only [merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
+      hd, core.option.Option.ok_or, branch_ok_eq, Std.bind_ok]
+    have hi1' : iter1.i = iter.i + 1 := by rw [hi1]; simp [Slice.length, hlt]
+    simp only [List.length_cons] at hroom
+    step as ⟨digests1, hd1⟩
+    step with ih iter1 digests1 ds' (by rw [hs1, hi1']; simp only [Slice.length] at hm ⊢; omega)
+      (by rw [hs1, hi1']; exact hr')
+      (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega) as ⟨r, proof, h1, h2, h3, h4⟩
+    exact ⟨proof, h1, h2, h3, by rw [h4, hd1]; simp⟩
+
+theorem build_proof_sib_loop11.spec (l : merkle.location.Location F) (I : Std.Usize) : ∀ (m : Nat)
+    (iter : core.slice.iter.Iter (merkle.position.Position F)) (digests : alloc.vec.Vec D)
+    (ds : List D), iter.slice.length - iter.i = m →
+    Gets GI g (iter.slice.val.drop iter.i) ds → digests.length + ds.length ≤ Std.Usize.max →
+    merkle.proof.Blueprint.build_proof_loop1_loop1 FI HI GI iter l I g digests ⦃ r =>
+      ∃ proof, r = .Ok proof ∧ proof.leaves = l ∧ proof.inactive_peaks = I ∧
+      proof.digests.val = digests.val ++ ds ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro iter digests ds hm hr _
+    rw [merkle.proof.Blueprint.build_proof_loop1_loop1]
+    step as ⟨o, iter1, ho, _, _⟩
+    have hnone : (iter.slice.val)[iter.i]? = none := by
+      rw [List.getElem?_eq_none]; simp only [Slice.length] at hm; omega
+    have : iter.slice.val.drop iter.i = [] := by
+      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
+    rw [this] at hr; cases hr; rw [ho, hnone]; simp
+  | succ m ih =>
+    intro iter digests ds hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop1_loop1]
+    step as ⟨o, iter1, ho, hs1, hi1⟩
+    have hlt : iter.i < iter.slice.val.length := by simp only [Slice.length] at hm; omega
+    rw [ho, List.getElem?_eq_getElem hlt]; simp only
+    rw [List.drop_eq_getElem_cons hlt] at hr
+    obtain ⟨d, ds', hd, hr', rfl⟩ : ∃ d ds', GI.call g iter.slice.val[iter.i] = ok (some d) ∧
+        Gets GI g (iter.slice.val.drop (iter.i + 1)) ds' ∧ ds = d :: ds' := by
+      cases hr with | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+    simp only [merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
+      hd, core.option.Option.ok_or, branch_ok_eq, Std.bind_ok]
+    have hi1' : iter1.i = iter.i + 1 := by rw [hi1]; simp [Slice.length, hlt]
+    simp only [List.length_cons] at hroom
+    step as ⟨digests1, hd1⟩
+    step with ih iter1 digests1 ds' (by rw [hs1, hi1']; simp only [Slice.length] at hm ⊢; omega)
+      (by rw [hs1, hi1']; exact hr')
+      (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega) as ⟨r, proof, h1, h2, h3, h4⟩
+    exact ⟨proof, h1, h2, h3, by rw [h4, hd1]; simp⟩
+
 set_option maxHeartbeats 4000000 in
-/-- The part of `Blueprint::build_proof` after the leading accumulator. -/
-theorem build_tail.spec (bp : merkle.proof.Blueprint F) (I : Std.Usize) (X : alloc.vec.Vec D)
-    (dPA dAP dS dSib : List D)
-    (hPA : Gets GI g (bp.prefix_active_peaks.val.map (·.pos)) dPA)
-    (hAP : Gets GI g bp.after_peaks.val dAP)
-    (hS : Gets GI g bp.suffix_peaks.val dS)
-    (hSib : Gets GI g bp.siblings.val dSib)
-    (room : X.length + dPA.length + dAP.length + 1 + dSib.length ≤ Std.Usize.max) :
-    (do
-      let (r, digests1) ← merkle.proof.push_subtrees FI NodeI g bp.prefix_active_peaks.deref X
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-        | core.ops.control_flow.ControlFlow.Continue a => do
-          let (r1, digests2) ← merkle.proof.push_positions FI NodeI g bp.after_peaks.deref digests1
-          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-          match cf1 with
-            | core.ops.control_flow.ControlFlow.Continue a => do
-              let o1 ← core.slice.Slice.split_last bp.suffix_peaks.deref
-              match o1 with
-                | none => do
-                  let (r2, digests3) ← merkle.proof.push_positions FI NodeI g bp.siblings.deref digests2
-                  let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-                  match cf2 with
-                    | core.ops.control_flow.ControlFlow.Continue a =>
-                      ok (core.result.Result.Ok ({ leaves := bp.leaves, inactive_peaks := I, digests := digests3 } : merkle.proof.Proof F D))
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (merkle.proof.Proof F D)
-                        (core.convert.FromSame (merkle.Error F)) residual
-                | some p =>
-                  let (last_pos, rest) := p
-                  do
-                  let r2 ←
-                    merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call FI
-                        HI GI g last_pos
-                  let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-                  match cf2 with
-                    | core.ops.control_flow.ControlFlow.Continue val => do
-                      let r3 ← merkle.proof.bag_positions FI HI NodeI hasher g val rest
-                      let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
-                      match cf3 with
-                        | core.ops.control_flow.ControlFlow.Continue val1 => do
-                          let digests3 ← digests2.push val1
-                          let (r2, digests3) ← merkle.proof.push_positions FI NodeI g bp.siblings.deref digests3
-                          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-                          match cf2 with
-                            | core.ops.control_flow.ControlFlow.Continue a =>
-                              ok
-                                (core.result.Result.Ok
-                                  { leaves := bp.leaves, inactive_peaks := I, digests := digests3 })
-                            | core.ops.control_flow.ControlFlow.Break residual =>
-                              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (merkle.proof.Proof F D)
-                                (core.convert.FromSame (merkle.Error F)) residual
-                        | core.ops.control_flow.ControlFlow.Break residual =>
-                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (merkle.proof.Proof F D)
-                            (core.convert.FromSame (merkle.Error F)) residual
-                    | core.ops.control_flow.ControlFlow.Break residual =>
-                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (merkle.proof.Proof F D)
-                        (core.convert.FromSame (merkle.Error F)) residual
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (merkle.proof.Proof F D)
-                (core.convert.FromSame (merkle.Error F)) residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual (merkle.proof.Proof F D)
-            (core.convert.FromSame (merkle.Error F)) residual) ⦃ r => ∃ proof, r = .Ok proof ∧
-      proof.leaves = bp.leaves ∧ proof.inactive_peaks = I ∧
-      proof.digests.val = X.val ++ dPA ++ dAP ++ (bagList law dS).toList ++ dSib ⦄ := by
-  have lPA := List.Forall₂.length_eq hPA
-  have lAP := List.Forall₂.length_eq hAP
-  simp only [List.length_map] at lPA lAP
-  simp only [alloc.vec.Vec.length] at room
-  step with push_subtrees.spec NodeI g bp.prefix_active_peaks.deref X dPA
-    (gets_reads GI g (by simpa [deref_val] using hPA)) (by simp only [alloc.vec.Vec.length]; omega)
-    as ⟨r, d1, hr, hd1⟩
-  simp only [hr, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-  step with push_positions.spec NodeI g bp.after_peaks.deref d1 dAP
-    (gets_reads GI g (by simpa [deref_val] using hAP))
-    (by simp only [alloc.vec.Vec.length, hd1, List.length_append]; omega)
-    as ⟨r1, d2, hr1, hd2⟩
-  simp only [hr1, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-  step as ⟨o1, ho1, ho2⟩
-  cases o1 with
-  | none =>
-    have he : bp.suffix_peaks.val = [] := by simpa [deref_val] using ho1.mp rfl
-    rw [he] at hS
-    cases hS
-    simp only
-    step with push_positions.spec NodeI g bp.siblings.deref d2 dSib
-      (gets_reads GI g (by simpa [deref_val] using hSib))
-      (by simp only [alloc.vec.Vec.length, hd1, hd2, List.length_append]; omega)
-      as ⟨r2, d3, hr2, hd3⟩
-    simp only [hr2, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
-    refine ⟨_, rfl, rfl, rfl, ?_⟩
-    simp [hd3, hd2, hd1, bagList]
-  | some p =>
-    obtain ⟨last, rest⟩ := p
-    obtain ⟨hsv, -⟩ := ho2 last rest rfl
-    rw [deref_val] at hsv
-    rw [hsv] at hS
-    obtain ⟨dR, dl, hR, hl, rfl⟩ := forall₂_snoc _ _ _ hS
-    simp only
-    have hcl : merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call
-        FI HI GI g last = ok (.Ok dl) := by
-      simp [merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
-        hl, core.option.Option.ok_or]
-    simp only [uncurry, hcl, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-    step with bag_positions.spec law NodeI g dl rest dR (gets_reads GI g hR) as ⟨r3, hr3⟩
-    try simp only [hr3, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-    have hl2 : d2.val.length < Std.Usize.max := by
-      simp only [hd1, hd2, List.length_append]; omega
-    step as ⟨d3, hd3⟩
-    step with push_positions.spec NodeI g bp.siblings.deref d3 dSib
-      (gets_reads GI g (by simpa [deref_val] using hSib))
-      (by simp only [alloc.vec.Vec.length, hd1, hd2, hd3, List.length_append, List.length_singleton]; omega)
-      as ⟨r2, d4, hr2, hd4⟩
-    simp only [hr2, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
-    refine ⟨_, rfl, rfl, rfl, ?_⟩
-    simp [hd4, hd3, hd2, hd1, bagList_append law]
+/-- Draining the `after_peaks` half of `individual_positions`, then bagging `suffix_peaks` and
+pushing `siblings`, in `build_proof_loop0`. -/
+theorem build_proof_loop0_b.spec (l : merkle.location.Location F)
+    (suffix siblings : alloc.vec.Vec (merkle.position.Position F)) (I : Std.Usize)
+    (dS dSib : List D) (hS : Gets GI g suffix.val dS) (hSib : Gets GI g siblings.val dSib) :
+    ∀ (m : Nat) (itB : core.slice.iter.Iter (merkle.position.Position F))
+      (digests : alloc.vec.Vec D) (dAP : List D),
+      itB.slice.length - itB.i = m →
+      Gets GI g (itB.slice.val.drop itB.i) dAP →
+      digests.length + dAP.length + 1 + dSib.length ≤ Std.Usize.max →
+      merkle.proof.Blueprint.build_proof_loop0 FI HI GI ⟨none, ⟨itB⟩⟩ l suffix siblings hasher I g digests ⦃ r =>
+        ∃ proof, r = .Ok proof ∧ proof.leaves = l ∧ proof.inactive_peaks = I ∧
+        proof.digests.val = digests.val ++ dAP ++ (bagList law dS).toList ++ dSib ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro itB digests dAP hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop0]
+    have hge : ¬(itB.i < itB.slice.val.length) := by
+      simp only [Slice.length] at hm; omega
+    have hdrop : itB.slice.val.drop itB.i = [] := by
+      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
+    rw [hdrop] at hr; cases hr
+    rw [positions_next_none itB hge]
+    simp only [Std.bind_ok, Std.uncurry_apply_pair]
+    step as ⟨o1, ho1, ho2⟩
+    cases o1 with
+    | none =>
+      have he : suffix.val = [] := by simpa [deref_val] using ho1.mp rfl
+      rw [he] at hS; cases hS
+      simp only [SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter,
+        core.slice.Slice.iter, Std.bind_ok]
+      step with build_proof_sib_loop00.spec GI g l I _ { slice := siblings.deref, i := 0 } digests dSib rfl
+        (by simpa [deref_val] using hSib) (by simp only [alloc.vec.Vec.length] at *; omega)
+        as ⟨r, proof, h1, h2, h3, h4⟩
+      exact ⟨proof, h1, h2, h3, by simp [h4, bagList]⟩
+    | some p =>
+      obtain ⟨last, rest⟩ := p
+      obtain ⟨hsv, -⟩ := ho2 last rest rfl
+      rw [deref_val] at hsv; rw [hsv] at hS
+      obtain ⟨dR, dl, hR, hl, rfl⟩ := forall₂_snoc _ _ _ hS
+      have hl : GI.call g last = ok (some dl) := hl
+      dsimp only
+      simp only [core.slice.Slice.iter, core.iter.traits.iterator.Iterator.rev.trait_default,
+        core.iter.traits.iterator.Iterator.rev.default,
+        Std.uncurry_apply_pair,
+        node_call_eq (FI := FI) (HI := HI) GI g hl, branch_ok_eq, Std.bind_ok]
+      step with rev_try_fold_positions.spec law GI g rest dl dR hR as ⟨r2, _, hr2⟩
+      simp only [hr2, branch_ok_eq, Std.bind_ok]
+      have hl2 : digests.val.length < Std.Usize.max := by simp only [alloc.vec.Vec.length] at hroom; omega
+      step as ⟨d1, hd1⟩
+      simp only [SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter,
+        core.slice.Slice.iter, Std.bind_ok]
+      step with build_proof_sib_loop01.spec GI g l I _ { slice := siblings.deref, i := 0 } d1 dSib rfl
+        (by simpa [deref_val] using hSib)
+        (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega)
+        as ⟨r, proof, h1, h2, h3, h4⟩
+      exact ⟨proof, h1, h2, h3, by simp [h4, hd1, bagList_append law]⟩
+  | succ m ih =>
+    intro itB digests dAP hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop0]
+    have hlt : itB.i < itB.slice.val.length := by simp only [Slice.length] at hm; omega
+    rw [List.drop_eq_getElem_cons hlt] at hr
+    obtain ⟨d, dAP', hd, hr', rfl⟩ : ∃ d dAP', GI.call g itB.slice.val[itB.i] = ok (some d) ∧
+        Gets GI g (itB.slice.val.drop (itB.i + 1)) dAP' ∧ dAP = d :: dAP' := by
+      cases hr with | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+    rw [positions_next_some itB hlt]
+    simp only [Std.bind_ok, Std.uncurry_apply_pair, node_call_eq (FI := FI) (HI := HI) GI g hd, branch_ok_eq]
+    simp only [List.length_cons] at hroom
+    step as ⟨digests1, hd1⟩
+    step with ih { itB with i := itB.i + 1 } digests1 dAP' (by simp only [Slice.length] at hm ⊢; omega)
+      hr' (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega)
+      as ⟨r, proof, h1, h2, h3, h4⟩
+    exact ⟨proof, h1, h2, h3, by rw [h4, hd1]; simp⟩
+
+set_option maxHeartbeats 4000000 in
+/-- Draining `prefix_active_peaks` then `after_peaks` in `build_proof_loop0`. -/
+theorem build_proof_loop0.spec (l : merkle.location.Location F)
+    (suffix siblings : alloc.vec.Vec (merkle.position.Position F)) (I : Std.Usize)
+    (itB : core.slice.iter.Iter (merkle.position.Position F))
+    (dAP dS dSib : List D)
+    (hAP : Gets GI g (itB.slice.val.drop itB.i) dAP)
+    (hS : Gets GI g suffix.val dS) (hSib : Gets GI g siblings.val dSib) :
+    ∀ (m : Nat) (itA : core.slice.iter.Iter (merkle.proof.Subtree F))
+      (digests : alloc.vec.Vec D) (dPA : List D),
+      itA.slice.length - itA.i = m →
+      Gets GI g ((itA.slice.val.drop itA.i).map (·.pos)) dPA →
+      digests.length + dPA.length + dAP.length + 1 + dSib.length ≤ Std.Usize.max →
+      merkle.proof.Blueprint.build_proof_loop0 FI HI GI ⟨some ⟨itA, ()⟩, ⟨itB⟩⟩ l suffix siblings hasher I g digests ⦃ r =>
+        ∃ proof, r = .Ok proof ∧ proof.leaves = l ∧ proof.inactive_peaks = I ∧
+        proof.digests.val = digests.val ++ dPA ++ dAP ++ (bagList law dS).toList ++ dSib ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro itA digests dPA hm hr hroom
+    have hge : ¬(itA.i < itA.slice.val.length) := by
+      simp only [Slice.length] at hm; omega
+    have hdrop : itA.slice.val.drop itA.i = [] := by
+      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
+    rw [hdrop] at hr; cases hr
+    -- One step of `build_proof_loop0` exhausts `itA` and delegates to `itB`, identical to `build_proof_loop0_b`
+    have hstep : merkle.proof.Blueprint.build_proof_loop0 FI HI GI ⟨some ⟨itA, ()⟩, ⟨itB⟩⟩ l suffix siblings hasher I g digests =
+        merkle.proof.Blueprint.build_proof_loop0 FI HI GI ⟨none, ⟨itB⟩⟩ l suffix siblings hasher I g digests := by
+      conv_lhs => rw [merkle.proof.Blueprint.build_proof_loop0]
+      conv_rhs => rw [merkle.proof.Blueprint.build_proof_loop0]
+      rw [positions_next_subtrees_done itA _ hge]
+    rw [hstep]
+    simpa using build_proof_loop0_b.spec law GI g l suffix siblings I dS dSib hS hSib _ itB digests dAP rfl hAP hroom
+  | succ m ih =>
+    intro itA digests dPA hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop0]
+    have hlt : itA.i < itA.slice.val.length := by simp only [Slice.length] at hm; omega
+    rw [List.drop_eq_getElem_cons hlt, List.map_cons] at hr
+    obtain ⟨d, dPA', hd, hr', rfl⟩ : ∃ d dPA', GI.call g itA.slice.val[itA.i].pos = ok (some d) ∧
+        Gets GI g ((itA.slice.val.drop (itA.i + 1)).map (·.pos)) dPA' ∧ dPA = d :: dPA' := by
+      cases hr with | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+    rw [positions_next_subtree itA _ hlt]
+    simp only [Std.bind_ok, Std.uncurry_apply_pair, node_call_eq (FI := FI) (HI := HI) GI g hd, branch_ok_eq]
+    simp only [List.length_cons] at hroom
+    step as ⟨digests1, hd1⟩
+    step with ih { itA with i := itA.i + 1 } digests1 dPA' (by simp only [Slice.length] at hm ⊢; omega)
+      hr' (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega)
+      as ⟨r, proof, h1, h2, h3, h4⟩
+    exact ⟨proof, h1, h2, h3, by rw [h4, hd1]; simp⟩
+
+set_option maxHeartbeats 4000000 in
+theorem build_proof_loop1_b.spec (l : merkle.location.Location F)
+    (suffix siblings : alloc.vec.Vec (merkle.position.Position F)) (I : Std.Usize)
+    (dS dSib : List D) (hS : Gets GI g suffix.val dS) (hSib : Gets GI g siblings.val dSib) :
+    ∀ (m : Nat) (itB : core.slice.iter.Iter (merkle.position.Position F))
+      (digests : alloc.vec.Vec D) (dAP : List D),
+      itB.slice.length - itB.i = m →
+      Gets GI g (itB.slice.val.drop itB.i) dAP →
+      digests.length + dAP.length + 1 + dSib.length ≤ Std.Usize.max →
+      merkle.proof.Blueprint.build_proof_loop1 FI HI GI ⟨none, ⟨itB⟩⟩ l suffix siblings hasher I g digests ⦃ r =>
+        ∃ proof, r = .Ok proof ∧ proof.leaves = l ∧ proof.inactive_peaks = I ∧
+        proof.digests.val = digests.val ++ dAP ++ (bagList law dS).toList ++ dSib ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro itB digests dAP hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop1]
+    have hge : ¬(itB.i < itB.slice.val.length) := by
+      simp only [Slice.length] at hm; omega
+    have hdrop : itB.slice.val.drop itB.i = [] := by
+      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
+    rw [hdrop] at hr; cases hr
+    rw [positions_next_none itB hge]
+    simp only [Std.bind_ok, Std.uncurry_apply_pair]
+    step as ⟨o1, ho1, ho2⟩
+    cases o1 with
+    | none =>
+      have he : suffix.val = [] := by simpa [deref_val] using ho1.mp rfl
+      rw [he] at hS; cases hS
+      simp only [SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter,
+        core.slice.Slice.iter, Std.bind_ok]
+      step with build_proof_sib_loop10.spec GI g l I _ { slice := siblings.deref, i := 0 } digests dSib rfl
+        (by simpa [deref_val] using hSib) (by simp only [alloc.vec.Vec.length] at *; omega)
+        as ⟨r, proof, h1, h2, h3, h4⟩
+      exact ⟨proof, h1, h2, h3, by simp [h4, bagList]⟩
+    | some p =>
+      obtain ⟨last, rest⟩ := p
+      obtain ⟨hsv, -⟩ := ho2 last rest rfl
+      rw [deref_val] at hsv; rw [hsv] at hS
+      obtain ⟨dR, dl, hR, hl, rfl⟩ := forall₂_snoc _ _ _ hS
+      have hl : GI.call g last = ok (some dl) := hl
+      dsimp only
+      simp only [core.slice.Slice.iter, core.iter.traits.iterator.Iterator.rev.trait_default,
+        core.iter.traits.iterator.Iterator.rev.default,
+        Std.uncurry_apply_pair,
+        node_call_eq (FI := FI) (HI := HI) GI g hl, branch_ok_eq, Std.bind_ok]
+      step with rev_try_fold_positions.spec law GI g rest dl dR hR as ⟨r2, _, hr2⟩
+      simp only [hr2, branch_ok_eq, Std.bind_ok]
+      have hl2 : digests.val.length < Std.Usize.max := by simp only [alloc.vec.Vec.length] at hroom; omega
+      step as ⟨d1, hd1⟩
+      simp only [SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter,
+        core.slice.Slice.iter, Std.bind_ok]
+      step with build_proof_sib_loop11.spec GI g l I _ { slice := siblings.deref, i := 0 } d1 dSib rfl
+        (by simpa [deref_val] using hSib)
+        (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega)
+        as ⟨r, proof, h1, h2, h3, h4⟩
+      exact ⟨proof, h1, h2, h3, by simp [h4, hd1, bagList_append law]⟩
+  | succ m ih =>
+    intro itB digests dAP hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop1]
+    have hlt : itB.i < itB.slice.val.length := by simp only [Slice.length] at hm; omega
+    rw [List.drop_eq_getElem_cons hlt] at hr
+    obtain ⟨d, dAP', hd, hr', rfl⟩ : ∃ d dAP', GI.call g itB.slice.val[itB.i] = ok (some d) ∧
+        Gets GI g (itB.slice.val.drop (itB.i + 1)) dAP' ∧ dAP = d :: dAP' := by
+      cases hr with | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+    rw [positions_next_some itB hlt]
+    simp only [Std.bind_ok, Std.uncurry_apply_pair, node_call_eq (FI := FI) (HI := HI) GI g hd, branch_ok_eq]
+    simp only [List.length_cons] at hroom
+    step as ⟨digests1, hd1⟩
+    step with ih { itB with i := itB.i + 1 } digests1 dAP' (by simp only [Slice.length] at hm ⊢; omega)
+      hr' (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega)
+      as ⟨r, proof, h1, h2, h3, h4⟩
+    exact ⟨proof, h1, h2, h3, by rw [h4, hd1]; simp⟩
+
+set_option maxHeartbeats 4000000 in
+theorem build_proof_loop1.spec (l : merkle.location.Location F)
+    (suffix siblings : alloc.vec.Vec (merkle.position.Position F)) (I : Std.Usize)
+    (itB : core.slice.iter.Iter (merkle.position.Position F))
+    (dAP dS dSib : List D)
+    (hAP : Gets GI g (itB.slice.val.drop itB.i) dAP)
+    (hS : Gets GI g suffix.val dS) (hSib : Gets GI g siblings.val dSib) :
+    ∀ (m : Nat) (itA : core.slice.iter.Iter (merkle.proof.Subtree F))
+      (digests : alloc.vec.Vec D) (dPA : List D),
+      itA.slice.length - itA.i = m →
+      Gets GI g ((itA.slice.val.drop itA.i).map (·.pos)) dPA →
+      digests.length + dPA.length + dAP.length + 1 + dSib.length ≤ Std.Usize.max →
+      merkle.proof.Blueprint.build_proof_loop1 FI HI GI ⟨some ⟨itA, ()⟩, ⟨itB⟩⟩ l suffix siblings hasher I g digests ⦃ r =>
+        ∃ proof, r = .Ok proof ∧ proof.leaves = l ∧ proof.inactive_peaks = I ∧
+        proof.digests.val = digests.val ++ dPA ++ dAP ++ (bagList law dS).toList ++ dSib ⦄ := by
+  intro m
+  induction m with
+  | zero =>
+    intro itA digests dPA hm hr hroom
+    have hge : ¬(itA.i < itA.slice.val.length) := by
+      simp only [Slice.length] at hm; omega
+    have hdrop : itA.slice.val.drop itA.i = [] := by
+      apply List.drop_eq_nil_of_le; simp only [Slice.length] at hm; omega
+    rw [hdrop] at hr; cases hr
+    have hstep : merkle.proof.Blueprint.build_proof_loop1 FI HI GI ⟨some ⟨itA, ()⟩, ⟨itB⟩⟩ l suffix siblings hasher I g digests =
+        merkle.proof.Blueprint.build_proof_loop1 FI HI GI ⟨none, ⟨itB⟩⟩ l suffix siblings hasher I g digests := by
+      conv_lhs => rw [merkle.proof.Blueprint.build_proof_loop1]
+      conv_rhs => rw [merkle.proof.Blueprint.build_proof_loop1]
+      rw [positions_next_subtrees_done itA _ hge]
+    rw [hstep]
+    simpa using build_proof_loop1_b.spec law GI g l suffix siblings I dS dSib hS hSib _ itB digests dAP rfl hAP hroom
+  | succ m ih =>
+    intro itA digests dPA hm hr hroom
+    rw [merkle.proof.Blueprint.build_proof_loop1]
+    have hlt : itA.i < itA.slice.val.length := by simp only [Slice.length] at hm; omega
+    rw [List.drop_eq_getElem_cons hlt, List.map_cons] at hr
+    obtain ⟨d, dPA', hd, hr', rfl⟩ : ∃ d dPA', GI.call g itA.slice.val[itA.i].pos = ok (some d) ∧
+        Gets GI g ((itA.slice.val.drop (itA.i + 1)).map (·.pos)) dPA' ∧ dPA = d :: dPA' := by
+      cases hr with | cons h1 h2 => exact ⟨_, _, h1, h2, rfl⟩
+    rw [positions_next_subtree itA _ hlt]
+    simp only [Std.bind_ok, Std.uncurry_apply_pair, node_call_eq (FI := FI) (HI := HI) GI g hd, branch_ok_eq]
+    simp only [List.length_cons] at hroom
+    step as ⟨digests1, hd1⟩
+    step with ih { itA with i := itA.i + 1 } digests1 dPA' (by simp only [Slice.length] at hm ⊢; omega)
+      hr' (by simp only [alloc.vec.Vec.length] at *; rw [hd1]; simp; omega)
+      as ⟨r, proof, h1, h2, h3, h4⟩
+    exact ⟨proof, h1, h2, h3, by rw [h4, hd1]; simp⟩
 
 set_option maxHeartbeats 4000000 in
 /-- `Blueprint::build_proof` lays out the digests `get_node` supplies: the fold of those of the
@@ -1034,6 +1292,14 @@ theorem build_proof.spec (bp : merkle.proof.Blueprint F) (I : Std.Usize)
       a + dPA.length + dAP.length + dSib.length + b ≤ Std.Usize.max := by
     intro a ha b hb
     omega
+  have hindiv : merkle.proof.Blueprint.individual_positions FI bp =
+      ok ⟨some ⟨{ slice := bp.prefix_active_peaks.deref, i := 0 }, ()⟩,
+          ⟨{ slice := bp.after_peaks.deref, i := 0 }⟩⟩ := by
+    simp [merkle.proof.Blueprint.individual_positions, core.slice.Slice.iter,
+      core.iter.traits.iterator.Iterator.map.default,
+      core.iter.traits.iterator.Iterator.copied.default,
+      core.iter.traits.iterator.Iterator.chain.default,
+      core.iter.traits.collect.IntoIterator.Blanket]
   unfold merkle.proof.Blueprint.build_proof
   obtain ⟨o, ho, hop⟩ := spec_exists (core.slice.Slice.split_first.spec bp.fold_prefix.deref)
   simp only [ho]
@@ -1049,8 +1315,11 @@ theorem build_proof.spec (bp : merkle.proof.Blueprint F) (I : Std.Usize)
      have he : bp.fold_prefix.val = [] := by simpa [deref_val] using hop.1.mp hnone
      rw [he] at hF
      cases hF
-     have ht := build_tail.spec law GI g bp I (alloc.vec.Vec.with_capacity D i8) dPA dAP dS dSib
-       hPA hAP hS hSib
+     simp only [hindiv, Std.bind_ok]
+     have ht := build_proof_loop0.spec law GI g bp.leaves bp.suffix_peaks bp.siblings I
+       { slice := bp.after_peaks.deref, i := 0 } dAP dS dSib (by simpa [deref_val] using hAP) hS hSib
+       _ { slice := bp.prefix_active_peaks.deref, i := 0 } (alloc.vec.Vec.with_capacity D i8) dPA rfl
+       (by simpa [deref_val] using hPA)
        (by
          simp [alloc.vec.Vec.with_capacity, alloc.vec.Vec.new, alloc.vec.Vec.length]
          have := hsum 0 (by omega) 1 (by omega); omega)
@@ -1072,14 +1341,18 @@ theorem build_proof.spec (bp : merkle.proof.Blueprint F) (I : Std.Usize)
          FI HI GI g first.pos = ok (.Ok d0) := by
        simp [merkle.proof.Blueprint.build_proof.closure.Insts.CoreOpsFunctionFnTuplePositionResultClause1_DigestError.call,
          h0, core.option.Option.ok_or]
-     simp only [uncurry, hcl, Std.bind_ok, branch_ok_eq]
-     step with fold_subtrees.spec law NodeI g d0 rest dF' (gets_reads GI g hF') as ⟨r1, hr1⟩
+     simp only [uncurry, core.slice.Slice.iter, hcl, Std.bind_ok, branch_ok_eq]
+     step with try_fold_subtrees.spec law GI g { slice := rest, i := 0 } d0 dF' (by simpa using hF') as ⟨r1, _, hr1⟩
      simp only [hr1, Std.bind_ok, branch_ok_eq]
      have hcap : (alloc.vec.Vec.with_capacity D i8).length < Std.Usize.max := by
        simp [alloc.vec.Vec.with_capacity, alloc.vec.Vec.new, alloc.vec.Vec.length]
        have := hsum 1 (by omega) 1 (by omega); omega
      step as ⟨X, hX⟩
-     have ht := build_tail.spec law GI g bp I X dPA dAP dS dSib hPA hAP hS hSib
+     simp only [hindiv, Std.bind_ok]
+     have ht := build_proof_loop1.spec law GI g bp.leaves bp.suffix_peaks bp.siblings I
+       { slice := bp.after_peaks.deref, i := 0 } dAP dS dSib (by simpa [deref_val] using hAP) hS hSib
+       _ { slice := bp.prefix_active_peaks.deref, i := 0 } X dPA rfl
+       (by simpa [deref_val] using hPA)
        (by
          simp only [alloc.vec.Vec.length, hX]
          simp [alloc.vec.Vec.with_capacity, alloc.vec.Vec.new]
@@ -1096,7 +1369,7 @@ end Proof
 section Honest
 
 variable {A : core.convert.AsRef D (Slice Std.U8)} {hasher : H}
-  (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.proof.FamilyNodes F H))
+  (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
   (ret : surface.Returns FI HI)
   {T : Type _} (GI : core.ops.function.Fn T (merkle.position.Position F) (Option D)) (g : T)
 
@@ -1115,8 +1388,8 @@ theorem backward_eq (b : merkle.Bagging) (hb : HI.root_bagging hasher = ok b) :
     backwardF law = backwardOf b := by
   have := backward.spec law
   obtain ⟨o, ho, hp⟩ := spec_exists this
-  simp only [merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes,
-    merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.backward, hb,
+  simp only [merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes,
+    merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.backward, hb,
     Std.bind_ok, merkle.Bagging.Insts.CoreCmpPartialEqBagging.eq] at ho
   rw [← hp]
   cases b <;> simp_all [backwardOf] <;> rw [← ho] <;> simp [read_discriminant, merkle.Bagging.read_discriminant]

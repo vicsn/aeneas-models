@@ -49,8 +49,10 @@ theorem variable_injective.holds : claim% variable_injective := by grant variabl
 
 theorem fixed_injective.holds : claim% fixed_injective := by grant fixed_injective_true
 
-theorem value_binding.holds : claim% value_binding := by grant value_binding_true
+theorem value_binding.holds : claim% value_binding := by
+  grant (value_binding_true vecPutSlice)
 
-theorem commit_binding.holds : claim% commit_binding := by grant commit_binding_true
+theorem commit_binding.holds : claim% commit_binding := by
+  grant (commit_binding_true vecPutSlice)
 
 end commonware_storage.qmdb.formal.claims

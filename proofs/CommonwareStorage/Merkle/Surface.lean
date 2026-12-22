@@ -2,6 +2,9 @@ module
 
 public import CommonwareStorage.Merkle.RangeClaim
 public import CommonwareStorage.Merkle.MultiRebuild
+public import CommonwareStorage.Merkle.HashRoot
+public import CommonwareStorage.Merkle.RangeBridge
+public import CommonwareStorage.Merkle.MultiBridge
 
 /-! # The public surface the claims call
 
@@ -23,9 +26,9 @@ set_option linter.unusedSimpArgs false
 open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal.surface
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 
-local notation "NI" => merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes
+local notation "NI" => merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes
 local notation "NX" FI:max =>
   core.iter.traits.iterator.Iterator.next
     (merkle.Family.coreitertraitsiteratorIteratorSelf_peaks_tyPairPositionU32Inst FI)
@@ -40,17 +43,113 @@ public verifiers call return: hypotheses that `claim%` grants. -/
 structure Returns (FI : merkle.Family F PT NT PHT) (HI : merkle.hasher.Hasher H F D PT NT PHT) :
     Prop where
   max_leaves : ∃ v, FI.MAX_LEAVES = ok v
+  domain : ∃ v, FI.DOMAIN = ok v
   next : ∀ it, ∃ v, FI.coreitertraitsiteratorIteratorSelf_peaks_tyPairPositionU32Inst.next it = ok v
   location_to_position : ∀ l, ∃ v, FI.location_to_position l = ok v
   peaks : ∀ p, ∃ v, FI.peaks p = ok v
   children : ∀ p h, ∃ v, FI.children p h = ok v
   root_bagging : ∀ h, ∃ v, HI.root_bagging h = ok v
+  hash : ∀ h parts, ∃ v, HI.hash h parts = ok v
   node_digest : ∀ h p a b, ∃ v, HI.node_digest h p a b = ok v
   leaf_digest : ∀ h p e, ∃ v, HI.leaf_digest h p e = ok v
   fold : ∀ h a b, ∃ v, HI.fold h a b = ok v
-  root_from_folded_peaks : ∀ h l i f, ∃ v, HI.root_from_folded_peaks h l i f = ok v
   eq : ∀ a b, ∃ v, HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq a b = ok v
   as_ref : ∀ d, ∃ s, HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst.as_ref d = ok s
+  deref : ∀ d, ∃ s, HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.coreopsderefDerefSelfSliceU8Inst.deref d = ok s
+
+/-- The functions of `Family` and cryptographic `Hasher` that the Merkle claims with `Standard<H>`
+call return: hypotheses that `claim%` grants. -/
+structure CryptoReturns (FI : merkle.Family F PT NT PHT)
+    (CHI : commonware_cryptography.Hasher H D) : Prop where
+  max_leaves : ∃ v, FI.MAX_LEAVES = ok v
+  domain : ∃ v, FI.DOMAIN = ok v
+  next : ∀ it, ∃ v, FI.coreitertraitsiteratorIteratorSelf_peaks_tyPairPositionU32Inst.next it = ok v
+  location_to_position : ∀ l, ∃ v, FI.location_to_position l = ok v
+  peaks : ∀ p, ∃ v, FI.peaks p = ok v
+  children : ∀ p h, ∃ v, FI.children p h = ok v
+  hash : ∀ parts, ∃ d, CHI.hash parts = ok d
+  eq : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq a b = ok v
+  as_ref : ∀ d, ∃ s, CHI.DigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst.as_ref d = ok s
+  deref : ∀ d, ∃ s, CHI.DigestInst.commonware_utilssequenceArrayInst.coreopsderefDerefSelfSliceU8Inst.deref d = ok s
+  empty : ∃ v, CHI.DigestInst.EMPTY = ok v
+
+/-- Convert `surface.CryptoReturns` to `hash_root.CryptoReturns`. -/
+theorem CryptoReturns.toHashRoot {F H D PT NT PHT : Type}
+    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : CryptoReturns FI CHI) : hash_root.CryptoReturns FI CHI where
+  max_leaves := ret.max_leaves
+  domain := ret.domain
+  next := ret.next
+  location_to_position := ret.location_to_position
+  peaks := ret.peaks
+  children := ret.children
+  hash := ret.hash
+  eq := ret.eq
+  as_ref := ret.as_ref
+  deref := ret.deref
+
+/-- `Standard<H>`'s `merkle::hasher::Hasher` implementation returns whenever `FI` and `CHI` do. -/
+theorem standard_returns {F H D PT NT PHT : Type}
+    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : CryptoReturns FI CHI) :
+    Returns FI (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI) where
+  max_leaves := ret.max_leaves
+  domain := ret.domain
+  next := ret.next
+  location_to_position := ret.location_to_position
+  peaks := ret.peaks
+  children := ret.children
+  root_bagging h := ⟨h.bagging, by
+    simp [merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher,
+      merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher.root_bagging,
+      merkle.hasher.Standard.root_bagging]⟩
+  hash h parts := by
+    dsimp only [merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher]
+    unfold merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher.hash
+      merkle.hasher.Standard.hash
+    exact ret.hash parts
+  node_digest h p a b := by
+    obtain ⟨p, _⟩ := p
+    dsimp only [merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher]
+    unfold merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher.hash
+      merkle.hasher.Standard.hash
+      merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref
+    obtain ⟨sa, hsa⟩ := ret.deref a
+    obtain ⟨sb, hsb⟩ := ret.deref b
+    simp only [hsa, hsb, Std.bind_ok, lift]
+    simpa [Std.bind_ok] using ret.hash _
+  leaf_digest h p e := by
+    obtain ⟨p, _⟩ := p
+    dsimp only [merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher]
+    unfold merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher.hash
+      merkle.hasher.Standard.hash
+      merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref
+    simp only [Std.bind_ok, lift]
+    simpa [Std.bind_ok] using ret.hash _
+  fold h a b := by
+    dsimp only [merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher]
+    unfold merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher.hash
+      merkle.hasher.Standard.hash
+    obtain ⟨sa, hsa⟩ := ret.deref a
+    obtain ⟨sb, hsb⟩ := ret.deref b
+    simp only [hsa, hsb, Std.bind_ok, lift]
+    simpa [Std.bind_ok] using ret.hash _
+  eq := ret.eq
+  as_ref := ret.as_ref
+  deref := ret.deref
+
+/-- Convert `surface.CryptoReturns` to `range_bridge.Returns`. -/
+theorem CryptoReturns.toRangeBridge {F H D PT NT PHT : Type}
+    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : CryptoReturns FI CHI) :
+    range_bridge.Returns FI (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI) where
+  max_leaves := ret.max_leaves
+  next := ret.next
+  location_to_position := ret.location_to_position
+  peaks := ret.peaks
+  children := ret.children
+  root_bagging := (standard_returns ret).root_bagging
+  empty := ret.empty
 
 variable {FI : merkle.Family F PT NT PHT} {HI : merkle.hasher.Hasher H F D PT NT PHT}
 
@@ -65,10 +164,10 @@ theorem location_as_u64_eq (l : merkle.location.Location F) :
   rw [location_as_u64_eq]; simp
 
 theorem nodes_new_eq (HI : merkle.hasher.Hasher H F D PT NT PHT) (hasher : H) :
-    merkle.proof.FamilyNodes.new FI HI hasher = ok { hasher, family := () } := rfl
+    merkle.formal.environment.proof.FamilyNodes.new FI HI hasher = ok { hasher, family := () } := rfl
 
 @[step] theorem nodes_new.spec (HI : merkle.hasher.Hasher H F D PT NT PHT) (hasher : H) :
-    merkle.proof.FamilyNodes.new FI HI hasher ⦃ x => x = { hasher, family := () } ⦄ := by
+    merkle.formal.environment.proof.FamilyNodes.new FI HI hasher ⦃ x => x = { hasher, family := () } ⦄ := by
   rw [nodes_new_eq]; simp
 
 @[step] theorem position_deref.spec (p : merkle.position.Position F) :
@@ -122,13 +221,13 @@ once `MAX_PINNED_NODES` peaks are listed. -/
 theorem peaks_loop.spec (next : ∀ it, ∃ v, (NX FI) it = ok v) :
     ∀ (m : Nat) (it : PT) (start : Std.U64) (peaks : alloc.vec.Vec element.Peak),
       peaks.length + m = 64 →
-      FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks_loop FI it start peaks
+      FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop FI it start peaks
         ⦃ _ => True ⦄ := by
   intro m
   induction m with
   | zero =>
     intro it start peaks hm
-    rw [FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks_loop]
+    rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
     obtain ⟨⟨o, it'⟩, ho⟩ := next it
     simp only [ho, bind_ok]
     cases o with
@@ -140,7 +239,7 @@ theorem peaks_loop.spec (next : ∀ it, ∃ v, (NX FI) it = ok v) :
       simp [this]
   | succ m ih =>
     intro it start peaks hm
-    rw [FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks_loop]
+    rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
     obtain ⟨⟨o, it'⟩, ho⟩ := next it
     simp only [ho, bind_ok]
     cases o with
@@ -172,13 +271,13 @@ accepts. -/
 theorem peaks_loop.spec_trace (next : ∀ it, ∃ v, (NX FI) it = ok v) :
     ∀ (m : Nat) (it : PT) (start : Std.U64) (peaks : alloc.vec.Vec element.Peak),
       peaks.length + m = 64 →
-      FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks_loop FI it start peaks
+      FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop FI it start peaks
         ⦃ o => o.isSome → Trace FI it peaks.length start.val ⦄ := by
   intro m
   induction m with
   | zero =>
     intro it start peaks hm
-    rw [FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks_loop]
+    rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
     obtain ⟨⟨o, it'⟩, ho⟩ := next it
     simp only [ho, bind_ok]
     cases o with
@@ -190,7 +289,7 @@ theorem peaks_loop.spec_trace (next : ∀ it, ∃ v, (NX FI) it = ok v) :
       simp [this]
   | succ m ih =>
     intro it start peaks hm
-    rw [FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks_loop]
+    rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
     obtain ⟨⟨o, it'⟩, ho⟩ := next it
     simp only [ho, bind_ok]
     cases o with
@@ -259,17 +358,17 @@ include ret
   by_cases h : i.val ≤ m.1.val <;> simp [h, hp]
 
 /-- `FamilyNodes::peaks` returns on every leaf count. -/
-theorem nodes_peaks_returns (nodes : merkle.proof.FamilyNodes F H) (leaves : Std.U64) :
-    FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI nodes leaves
+theorem nodes_peaks_returns (nodes : merkle.formal.environment.proof.FamilyNodes F H) (leaves : Std.U64) :
+    FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI nodes leaves
       ⦃ _ => True ⦄ := by
-  unfold FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks
+  unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks
   step*
   exact peaks_loop.spec ret.next 64 iter 0#u64 _ (by simp)
 
 /-- `FamilyNodes::peaks` returns on every leaf count, what it returns. -/
-@[step] theorem nodes_peaks.spec (nodes : merkle.proof.FamilyNodes F H) (leaves : Std.U64) :
-    FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI nodes leaves
-      ⦃ o => FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI nodes leaves =
+@[step] theorem nodes_peaks.spec (nodes : merkle.formal.environment.proof.FamilyNodes F H) (leaves : Std.U64) :
+    FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI nodes leaves
+      ⦃ o => FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI nodes leaves =
         ok o ⦄ := by
   obtain ⟨o, ho, -⟩ := spec_exists (nodes_peaks_returns ret nodes leaves)
   rw [ho]; simp
@@ -278,36 +377,41 @@ theorem nodes_peaks_returns (nodes : merkle.proof.FamilyNodes F H) (leaves : Std
 theorem lawful (hasher : H) :
     Lawful (NI FI HI)
       HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst
-      ({ hasher, family := () } : merkle.proof.FamilyNodes F H) where
+      ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H) where
   children_ok p h := by
     obtain ⟨⟨⟨l, _⟩, ⟨r, _⟩⟩, hv⟩ := ret.children (p, ()) h
     exact ⟨(l, r), by
-      simp only [merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.children,
+      simp only [merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.children,
         merkle.position.Position.new, merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref,
         merkle.position.Position, Std.bind_ok, hv]
       simp⟩
   leaf_ok p e := by
     obtain ⟨v, hv⟩ := ret.leaf_digest hasher (p, ()) e
     exact ⟨v, by
-      simp only [merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.leaf_digest,
+      simp only [merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.leaf_digest,
         merkle.position.Position.new, merkle.position.Position, Std.bind_ok, hv]⟩
   node_ok p a b := by
     obtain ⟨v, hv⟩ := ret.node_digest hasher (p, ()) a b
     exact ⟨v, by
-      simp only [merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.node_digest,
+      simp only [merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.node_digest,
         merkle.position.Position.new, merkle.position.Position, Std.bind_ok, hv]⟩
   fold_ok a b := by
     obtain ⟨v, hv⟩ := ret.fold hasher a b
     exact ⟨v, by
-      simp only [merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.fold, hv]⟩
+      simp only [merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.fold, hv]⟩
   commit_ok n i f := by
-    obtain ⟨v, hv⟩ := ret.root_from_folded_peaks hasher (n, ()) i f
-    exact ⟨v, by
-      simp only [merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.commit,
-        merkle.location.Location.new, merkle.location.Location, Std.bind_ok, hv]⟩
+    obtain ⟨dom, hdom⟩ := ret.domain
+    obtain ⟨bg, hbg⟩ := ret.root_bagging hasher
+    obtain ⟨sf, hsf⟩ := ret.deref f
+    change ∃ d, merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.commit FI HI { hasher, family := () } n i f = ok d
+    unfold merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.commit
+    simp only [hdom, hbg, hsf, Std.bind_ok, lift]
+    cases bg <;> simp only [merkle.Bagging.domain, Std.bind_ok] <;>
+      by_cases hi : i = 0#usize <;> simp only [hi, ↓reduceIte, Std.bind_ok] <;>
+      simpa [Std.bind_ok] using ret.hash hasher _
   backward_ok := by
     obtain ⟨v, hv⟩ := ret.root_bagging hasher
-    simp [merkle.proof.FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.backward,
+    simp [merkle.formal.environment.proof.FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.backward,
       hv, merkle.Bagging.Insts.CoreCmpPartialEqBagging.eq]
   peaks_ok n := (spec_exists (nodes_peaks_returns ret { hasher, family := () } n)).imp
     fun _ h => h.1
@@ -317,84 +421,50 @@ end Returns
 
 /-! ## `verify_range_inclusion` -/
 
-/-- On a nonempty range, `verify_range_inclusion` returns, and accepts only if `range_root`
-over `FamilyNodes` returns a root that `eq` matches with `root`. -/
-theorem verify_range_inclusion.spec (ret : Returns FI HI) {AE : core.convert.AsRef E (Slice Std.U8)}
-    (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (proof : merkle.proof.Proof F D) (hasher : H)
+/-- On a nonempty range with valid peaks, `verify_range_inclusion` under `Standard<H>` returns,
+and accepts only if `range_root` over `FamilyNodes` returns a root that `eq` matches with `root`. -/
+theorem verify_range_inclusion.spec {F H D E PT NT PHT : Type}
+    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : CryptoReturns FI CHI) {AE : core.convert.AsRef E (Slice Std.U8)}
+    (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (proof : merkle.proof.Proof F D)
+    (hasher : merkle.hasher.Standard H)
     (start : merkle.location.Location F) (elements : Slice E) (root : D)
-    (ne : elements.length ≠ 0) :
-    merkle.proof.Proof.verify_range_inclusion FI HI.commonware_cryptographyDigestInst HI
+    (ne : elements.length ≠ 0)
+    (hpeaks : range_bridge.PeaksValid FI
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI) hasher proof.leaves.1) :
+    merkle.proof.Proof.verify_range_inclusion FI CHI.DigestInst
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI)
       (Shared0T.Insts.CoreConvertAsRef AE)
       (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter E)
       (core.slice.iter.Iter.Insts.CoreIterTraitsExact_sizeExactSizeIteratorSharedT E)
       proof hasher start elements root ⦃ b => b = true → ∃ r,
-        merkle.proof.range.range_root (NI FI HI) (merkle.proof.LeafBytes.Blanket AE)
+        merkle.formal.environment.proof.range.range_root
+          (NI FI (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI))
+          (merkle.formal.environment.proof.LeafBytes.Blanket AE)
           { hasher, family := () } proof.leaves.1
           proof.inactive_peaks start.1 (UScalar.cast .U64 elements.len) elements
           proof.digests.deref false (alloc.vec.Vec.new (Std.U64 × D)) =
           ok (.Ok r, alloc.vec.Vec.new (Std.U64 × D)) ∧
-        HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
+        CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
           root r = ok true ⦄ := by
-  have law := lawful ret hasher
-  obtain ⟨⟨n, _⟩, ip, ds⟩ := proof
-  obtain ⟨s, _⟩ := start
-  obtain ⟨⟨m, _⟩, hm⟩ := ret.max_leaves
-  obtain ⟨x, hx, hxp⟩ := spec_exists (range_root_listed law (leafBytes_blanket ae) n ip s
-    (UScalar.cast .U64 elements.len) elements ds.deref)
-  have hne : ¬elements.len = 0#usize := fun h => ne (by
-    have := congrArg UScalar.val h; simpa using this)
-  unfold merkle.proof.Proof.verify_range_inclusion merkle.proof.Proof.verify_range_inclusion_leaves
-    merkle.proof.Proof.reconstruct_root_inner
-  simp only [merkle.location.Location.is_valid_index, merkle.location.Location.checked_add,
-    merkle.location.Location.as_u64, merkle.location.Location.new, merkle.proof.FamilyNodes.new,
-    merkle.location.Location, hm, Std.bind_ok, lift, Shared0T.Insts.CoreConvertAsRef_eq,
-    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter,
-    core.slice.iter.Iter.Insts.CoreIterTraitsExact_sizeExactSizeIteratorSharedT,
-    core.slice.iter.Iter.Insts.CoreIterTraitsExact_sizeExactSizeIteratorSharedT.len]
-  simp
-  have hlen : ∀ h, Usize.ofNatCore elements.val.length h = elements.len := fun _ => rfl
-  simp only [hlen, hne, ite_false]
-  by_cases hv : s.val < m.val
-  · simp only [hv, ite_true]
-    cases hc : s.checked_add (UScalar.cast UScalarTy.U64 elements.len) with
-    | none => simp [core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-    | some v =>
-      by_cases hvm : v.val ≤ m.val
-      · simp only [hvm, ite_true, core.option.Option.ok_or, core.result.Result.Insts.CoreOpsTry.branch,
-          Std.bind_ok, core.cmp.PartialOrd.gt.trait_default, core.cmp.PartialOrd.gt.default,
-          merkle.location.Location.Insts.CoreCmpPartialOrdLocation,
-          merkle.location.Location.Insts.CoreCmpPartialOrdLocation.partial_cmp,
-          merkle.location.Location.Insts.CoreCmpOrd.cmp, core.cmp.PartialOrd.gt_body]
-        by_cases hgt : n.val < v.val
-        · simp [hgt, compare_gt_iff_gt]
-        · simp [hgt, compare_gt_iff_gt, merkle.location.Location.Insts.CoreOpsDerefDerefU64.deref]
-          obtain ⟨items, hitems, hitv⟩ := spec_exists
-            (core.iter.traits.iterator.Iterator.collect.default.take_slice_iter.spec (T := E)
-              ⟨{ slice := elements, i := 0 }, core.num.Usize.saturating_add elements.len 1#usize⟩)
-          have hsat : elements.length ≤
-              (core.num.Usize.saturating_add elements.len 1#usize).val := by
-            rw [core.num.Usize.saturating_add_val_spec, Nat.le_min]
-            constructor <;> scalar_tac
-          have hd : items.deref = elements := by
-            apply Slice.ext
-            rw [deref_val, hitv, List.drop_zero]
-            exact List.take_of_length_le hsat
-          simp only [core.iter.traits.iterator.Iterator.take.default, Std.bind_ok, hitems, hd, hx]
-          obtain ⟨xr, xu⟩ := x
-          obtain ⟨hxu, -⟩ := hxp
-          simp only at hxu
-          subst hxu
-          cases xr with
-          | Err e =>
-            simp [core.result.Result.map_err,
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-          | Ok t =>
-            obtain ⟨b, hb⟩ := ret.eq root t
-            simp [core.result.Result.map_err, hb]
-      · simp [hvm, core.result.Result.Insts.CoreOpsTry.branch,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-  · simp [hv]
+  let SI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI
+  have law := lawful (standard_returns ret) hasher
+  have hroot : ∀ (leaves : merkle.location.Location F) (toFold committed : Std.Usize)
+      (peaks : Slice D), peaks.val ≠ [] →
+      SI.root_with_folded_peaks
+        (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter D)
+        (core.slice.iter.Iter.Insts.CoreIterTraitsDouble_endedDoubleEndedIteratorSharedT D)
+        hasher leaves toFold committed peaks =
+        ok ((foldPeaksN law peaks.val toFold.val).map (commitF law leaves.1 committed)) := by
+    intro leaves toFold committed peaks hne
+    have hs := hash_root.standard_root_with_folded_peaks.spec ret.toHashRoot hasher leaves toFold
+      committed peaks hne
+    obtain ⟨o, ho, hop⟩ := spec_exists hs
+    rw [ho, hop]
+  obtain ⟨b, hb, hiff⟩ := range_bridge.verify_range_inclusion_slice law ret.toRangeBridge hroot ae
+    proof ret.eq start elements root ne hpeaks
+  rw [hb, Std.WP.spec_ok]
+  exact hiff.mp
 
 /-! ## `multi_proof_positions` -/
 
@@ -673,14 +743,14 @@ theorem multi_proof_positions_loop0.spec (leaves : merkle.location.Location F)
 
 /-- A leaf count at which `FamilyNodes::peaks` lists peaks gives a run of the iterator of peaks
 that it accepts. -/
-theorem peaks_some_trace (nodes : merkle.proof.FamilyNodes F H) (v : Std.U64)
+theorem peaks_some_trace (nodes : merkle.formal.environment.proof.FamilyNodes F H) (v : Std.U64)
     (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI nodes v =
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI nodes v =
       ok (some l))
     (size : merkle.position.Position F)
     (hs : FI.location_to_position (v, ()) = ok size)
     (it : PT) (hit : FI.peaks size = ok it) : Trace FI it 0 0 := by
-  unfold FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks at hp
+  unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks at hp
   obtain ⟨r, hr, hrp⟩ := spec_exists (position_try_from.spec ret (v, ()))
   rw [location_new_eq, Std.bind_ok, hr] at hp
   cases r with
@@ -698,10 +768,10 @@ theorem peaks_some_trace (nodes : merkle.proof.FamilyNodes F H) (v : Std.U64)
 
 /-- `multi_proof_positions` returns at a leaf count at which `FamilyNodes::peaks` lists peaks,
 when `63 * n + 64` positions fit in memory. -/
-@[step] theorem multi_proof_positions.spec (nodes : merkle.proof.FamilyNodes F H)
+@[step] theorem multi_proof_positions.spec (nodes : merkle.formal.environment.proof.FamilyNodes F H)
     (leaves : merkle.location.Location F) (locations : Slice (merkle.location.Location F))
     (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI nodes leaves.1 =
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI nodes leaves.1 =
       ok (some l))
     (hn : locations.length < Std.Usize.max / 64) :
     merkle.proof.multi_proof_positions FI leaves locations ⦃ _ => True ⦄ := by
@@ -731,30 +801,29 @@ when `63 * n + 64` positions fit in memory. -/
 @[step] theorem multi_inputs.spec {DI : commonware_cryptography.Digest D}
     {AE : core.convert.AsRef E (Slice Std.U8)} (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
     (proof : merkle.proof.Proof F D) (els : Slice (merkle.location.Location F × E))
-    (nodes : merkle.proof.FamilyNodes F H) (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI nodes
+    (nodes : merkle.formal.environment.proof.FamilyNodes F H) (l : alloc.vec.Vec element.Peak)
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI nodes
       proof.leaves.1 = ok (some l))
     (hn : els.length < Std.Usize.max / 64) :
-    merkle.proof.Proof.multi_inputs FI DI AE proof els ⦃ o => ∀ L X Q, o = some (L, X, Q) →
+    merkle.formal.environment.proof.multi_inputs FI DI AE proof els ⦃ o => ∀ L X Q, o = some (L, X, Q) →
       L.val = els.val.map (fun x => x.1.1) ∧ X.val = els.val.map (fun x => elemF (leafBytes_blanket ae) x.2) ⦄ := by
-  unfold merkle.proof.Proof.multi_inputs merkle.proof.Proof.multi_positions
+  unfold merkle.formal.environment.proof.multi_inputs
   step as ⟨i, hi, hi0⟩
   step as ⟨m, hm⟩
   step as ⟨locations, hlen, hlocs⟩
   have hlv : locations.val = els.val.map Prod.fst := by
     rw [hlocs Prod.fst (by
       intro ⟨a, e⟩ _
-      simp [merkle.proof.Proof.multi_positions.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationELocation.call_mut]),
+      simp [merkle.formal.environment.proof.multi_inputs.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationELocation.call_mut]),
       hm, hi, hi0, List.drop_zero]
   have hdl : locations.deref.length = els.length := by
     simp [Slice.length, deref_val, hlv]
   step with multi_proof_positions.spec ret nodes proof.leaves locations.deref l hp (by rw [hdl]; exact hn)
   split
-  · split
-    · simp [core.option.Option.Insts.CoreOpsTry_traitTry.branch,
-        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual]
-    · rename_i ps _
-      obtain ⟨loc1, hloc1_eq, hloc1⟩ := spec_exists (((core.iter.traits.iterator.Iterator.Yields.vecIntoIter locations).map
+  · rename_i _ ps
+    split
+    · simp
+    · obtain ⟨loc1, hloc1_eq, hloc1⟩ := spec_exists (((core.iter.traits.iterator.Iterator.Yields.vecIntoIter locations).map
         (fInst := P.Insts.CoreOpsFunctionFnMutTupleLocationU64 FI)
         (merkle.location.Location.as_u64 FI) (fun x => x.1) (by
           intro ⟨a, u⟩ _
@@ -773,19 +842,18 @@ when `63 * n + 64` positions fit in memory. -/
       simp only [alloc.vec.IntoIteratorVec.into_iter,
         core.iter.traits.iterator.Iterator.map.default]
       dsimp only [alloc.vec.into_iter.IntoIter]
-      simp only [Std.bind_ok, hloc1_eq, hpos1_eq, core.option.Option.Insts.CoreOpsTry_traitTry.branch_some]
-      step as ⟨i5, hi5, hi50⟩
-      obtain ⟨sel, hsel_eq, hsel⟩ := spec_exists (((core.iter.traits.iterator.Iterator.Yields.sliceIter i5).map
-        (fInst := merkle.proof.Proof.multi_inputs.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8 FI DI AE)
+      simp only [Std.bind_ok, hloc1_eq, hpos1_eq]
+      obtain ⟨sel, hsel_eq, hsel⟩ := spec_exists (((core.iter.traits.iterator.Iterator.Yields.sliceIter i).map
+        (fInst := merkle.formal.environment.proof.multi_inputs.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8 FI DI AE)
         () (fun x => elemF (leafBytes_blanket ae) x.2) (by
           intro ⟨a, e⟩ _
           have he : AE.as_ref e = ok (elemF (leafBytes_blanket ae) e) := by
             rw [elemF_blanket]; exact Classical.choose_spec (ae e)
-          simp [merkle.proof.Proof.multi_inputs.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8.call_mut,
+          simp [merkle.formal.environment.proof.multi_inputs.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8.call_mut,
             he])).collect (by
-        rw [List.length_map, hi5, hi50, List.drop_zero]; exact els.property))
+        rw [List.length_map, hi, hi0, List.drop_zero]; exact els.property))
       have hsv : sel.val = els.val.map (fun x => elemF (leafBytes_blanket ae) x.2) := by
-        rw [hsel, hi5, hi50, List.drop_zero]
+        rw [hsel, hi, hi0, List.drop_zero]
       simp only [hsel_eq, Std.bind_ok, Std.WP.spec_ok, Option.some.injEq, Prod.mk.injEq]
       rintro L X Q ⟨rfl, rfl, rfl⟩
       exact ⟨hlv1, hsv⟩
@@ -795,58 +863,49 @@ end Positions
 
 /-! ## `verify_multi_inclusion` -/
 
-/-- On nonempty elements, at a leaf count at which `FamilyNodes::peaks` lists peaks and when
-`63 * n + 64` positions fit in memory, `verify_multi_inclusion` returns, and accepts only if
-`Proof::multi_inputs` returns inputs on which `multi_root` over `FamilyNodes` returns a root that
-`eq` matches with `root`. -/
-theorem verify_multi_inclusion.spec (ret : Returns FI HI)
+/-- On nonempty elements, at a leaf count at which `FamilyNodes::peaks` lists valid tiling peaks
+and when `63 * n + 64` positions fit in memory and `multi_inputs` positions strictly ascend,
+`verify_multi_inclusion` under `Standard<H>` returns, and accepts only if `multi_inputs` returns
+inputs on which `multi_root` over `FamilyNodes` returns a root that `eq` matches with `root`. -/
+theorem verify_multi_inclusion.spec {F H D E PT NT PHT : Type}
+    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : CryptoReturns FI CHI)
+    (ne_ok : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne a b = ok v)
     {AE : core.convert.AsRef E (Slice Std.U8)} (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
-    (proof : merkle.proof.Proof F D) (hasher : H)
+    (proof : merkle.proof.Proof F D) (hasher : merkle.hasher.Standard H)
     (els : Slice (merkle.location.Location F × E)) (root : D) (ne : els.length ≠ 0)
     (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleProofElementNodes.peaks FI HI
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI)
       { hasher, family := () } proof.leaves.1 = ok (some l))
-    (hn : els.length < Std.Usize.max / 64) :
-    merkle.proof.Proof.verify_multi_inclusion FI HI.commonware_cryptographyDigestInst HI AE proof
+    (hn : els.length < Std.Usize.max / 64)
+    (valid : ValidFrom l.val 0 proof.leaves.1.val)
+    (distinct : ∀ L X Q,
+      merkle.formal.environment.proof.multi_inputs FI CHI.DigestInst AE proof els = ok (some (L, X, Q)) →
+      AscFrom Q.val 0) :
+    merkle.proof.Proof.verify_multi_inclusion FI CHI.DigestInst
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI) AE proof
       hasher els root ⦃ b => b = true → ∃ L X Q r,
-        merkle.proof.Proof.multi_inputs FI HI.commonware_cryptographyDigestInst AE proof els =
+        merkle.formal.environment.proof.multi_inputs FI CHI.DigestInst AE proof els =
           ok (some (L, X, Q)) ∧
-        merkle.proof.multi.multi_root (NI FI HI)
-          (merkle.proof.LeafBytes.Blanket
+        merkle.formal.environment.proof.multi.multi_root
+          (NI FI (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI))
+          (merkle.formal.environment.proof.LeafBytes.Blanket
             (Shared0T.Insts.CoreConvertAsRef (Slice.Insts.CoreConvertAsRefSlice Std.U8)))
-          HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst
+          CHI.DigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst
           { hasher, family := () } proof.leaves.1 proof.inactive_peaks
           { locations := L.deref, elements := X.deref, positions := Q.deref,
             digests := proof.digests.deref } = ok (some r) ∧
-        HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
+        CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq
           r root = ok true ⦄ := by
-  have law := lawful ret hasher
-  have ae' : ∀ s, ∃ s',
-      (Shared0T.Insts.CoreConvertAsRef (Slice.Insts.CoreConvertAsRefSlice Std.U8)).as_ref s =
-        ok s' := fun s => ⟨s, rfl⟩
-  obtain ⟨o, ho, -⟩ := spec_exists
-    (multi_inputs.spec ret (DI := HI.commonware_cryptographyDigestInst) ae proof els _ l hp hn)
-  unfold merkle.proof.Proof.verify_multi_inclusion
-  rw [ho]
-  step*
-  obtain ⟨L, X, Q⟩ := t
-  simp only [uncurry]
-  obtain ⟨mo, hmo, -⟩ := spec_exists (multi_root.spec law (leafBytes_blanket ae') proof.leaves.1 proof.inactive_peaks
-    { locations := L.deref, elements := X.deref, positions := Q.deref,
-      digests := proof.digests.deref })
-  have hd : merkle.location.Location.Insts.CoreOpsDerefDerefU64.deref FI proof.leaves =
-      ok proof.leaves.1 := rfl
-  simp only [nodes_new_eq, hd, Std.bind_ok]
-  rw [hmo]
-  cases mo with
-  | none => simp [core.option.Option.is_some_and]
-  | some r =>
-    obtain ⟨v, hv⟩ := ret.eq r root
-    simp [core.option.Option.is_some_and,
-      merkle.proof.Proof.verify_multi_inclusion.closure.Insts.CoreOpsFunctionFnOnceTupleDBool,
-      merkle.proof.Proof.verify_multi_inclusion.closure.Insts.CoreOpsFunctionFnOnceTupleDBool.call_once,
-      hv]
-    intro hvt
-    exact ⟨r, hmo, hvt ▸ hv⟩
+  let SI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI
+  have law := lawful (standard_returns ret) hasher
+  have hroot : multi_bridge.RootSpec law proof.leaves proof.inactive_peaks := by
+    intro peaks hne
+    exact hash_root.standard_root.spec ret.toHashRoot hasher proof.leaves proof.inactive_peaks peaks hne
+  obtain ⟨b, hb, himp⟩ := multi_bridge.verify_multi_inclusion_leaves_safety law ret.eq ne_ok
+    ret.empty ae proof els root hroot ne l hp hn valid distinct
+  rw [hb, Std.WP.spec_ok]
+  exact himp
 
 end commonware_storage.merkle.formal.surface

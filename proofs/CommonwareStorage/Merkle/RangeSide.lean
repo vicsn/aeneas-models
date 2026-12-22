@@ -15,7 +15,7 @@ open Aeneas Aeneas.Std Result
 
 namespace commonware_storage.merkle.formal
 open commonware_cryptography.formal.environment (bytes_eq same)
-open commonware_storage.merkle.proof
+open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 open claims.terms environment.model
 
 open environment.extract
@@ -23,7 +23,7 @@ open environment.extract
 variable {N D E : Type _} {H : element.Nodes N D} {A : core.convert.AsRef D (Slice Std.U8)}
   {nodes : N}
 
-variable (law : Lawful H A nodes) {AE : merkle.proof.LeafBytes E}
+variable (law : Lawful H A nodes) {AE : merkle.formal.environment.proof.LeafBytes E}
   (ae : ∀ e, ∃ s, ∀ scratch, ∃ scratch', AE.as_bytes e scratch = ok (s, scratch'))
 
 omit law ae in
