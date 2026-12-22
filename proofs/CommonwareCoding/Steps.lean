@@ -46,9 +46,9 @@ theorem decode_loop_spec {H C T P : Type _} (hi : commonware_cryptography.formal
     (i : Std.Usize) (hk : k.val ≤ slots.length) (hik : i.val ≤ k.val)
     (hok : ∀ j (hj : j < slots.length) p, slots.val[j] = some p → p.val < chunks.length)
     (hp : provided.val.map (fun q => (q.1.val, q.2)) = prov chunks.val slots.val i.val) :
-    rules.decode_loop (MB hi ci) chunks k slots provided i ⦃ r =>
+    environment.rules.decode_loop (MB hi ci) chunks k slots provided i ⦃ r =>
       r.val.map (fun q => (q.1.val, q.2)) = prov chunks.val slots.val k.val ⦄ := by
-  unfold rules.decode_loop
+  unfold environment.rules.decode_loop
   step*
   have hil : i.val < slots.length := by scalar_tac
   have hpl : provided.length ≤ i.val := by
@@ -87,9 +87,9 @@ theorem reencode_loop0_spec {H C T P : Type _} (hi : commonware_cryptography.for
     (ci : formal.environment.model.Commitment C T P) (k : Std.Usize) (provided : Slice (Std.Usize × Shard))
     (word : alloc.vec.Vec Shard) (i : Std.Usize) (hk : k.val ≤ provided.length)
     (hik : i.val ≤ k.val) (hw : word.val = (provided.val.take i.val).map (fun q => q.2)) :
-    rules.reencode_loop0 (MB hi ci) k provided word i ⦃ r =>
+    environment.rules.reencode_loop0 (MB hi ci) k provided word i ⦃ r =>
       r.val = (provided.val.take k.val).map (fun q => q.2) ⦄ := by
-  unfold rules.reencode_loop0
+  unfold environment.rules.reencode_loop0
   split
   · rw [slice_index_ok provided i (by scalar_tac)]
     have hil : i.val < provided.length := by scalar_tac
@@ -110,9 +110,9 @@ theorem known_loop_spec (k m : Std.Usize) (chunks : Slice CS) (slots : Slice (Op
     (hkm : k.val + m.val ≤ slots.length)
     (hok : ∀ j (hj : j < slots.length) p, slots.val[j] = some p → p.val < chunks.length)
     (hik : i.val ≤ k.val + m.val) (hw : known.val = knownL chunks.val slots.val i.val) :
-    rules.reencode_loop1_loop0 k m chunks slots known i ⦃ r =>
+    environment.rules.reencode_loop1_loop0 k m chunks slots known i ⦃ r =>
       r.val = knownL chunks.val slots.val (k.val + m.val) ⦄ := by
-  unfold rules.reencode_loop1_loop0
+  unfold environment.rules.reencode_loop1_loop0
   step*
   have hil : i.val < slots.length := by scalar_tac
   have hkl : known.length = i.val := by rw [alloc.vec.Vec.length, hw]; simp [knownL]
@@ -138,9 +138,9 @@ theorem known0_loop_spec (k : Std.Usize) (chunks : Slice CS) (slots : Slice (Opt
     (hk : k.val ≤ slots.length)
     (hok : ∀ j (hj : j < slots.length) p, slots.val[j] = some p → p.val < chunks.length)
     (hik : i.val ≤ k.val) (hw : known.val = knownL chunks.val slots.val i.val) :
-    rules.reconstruct_loop0 k chunks slots known i ⦃ r =>
+    environment.rules.reconstruct_loop0 k chunks slots known i ⦃ r =>
       r.val = knownL chunks.val slots.val k.val ⦄ := by
-  unfold rules.reconstruct_loop0
+  unfold environment.rules.reconstruct_loop0
   step*
   have hil : i.val < slots.length := by scalar_tac
   have hkl : known.length = i.val := by rw [alloc.vec.Vec.length, hw]; simp [knownL]
@@ -173,14 +173,14 @@ theorem reencode_loop1_spec {H C T P : Type _} (hi : commonware_cryptography.for
     (horig : orig.length = k.val) (hw : word.val = orig ++ recs.val.take j.val)
     (hcmp : ∀ t < j.val, ∀ c, sv chunks.val slots.val (k.val + t) = some c →
       recs.val[t]? = some c.shard) :
-    rules.reencode_loop1 (MB hi ci) model k m chunks slots word recs j ⦃ r => match r with
+    environment.rules.reencode_loop1 (MB hi ci) model k m chunks slots word recs j ⦃ r => match r with
       | .Ok p => p.1.val = orig ++ recs.val ∧
           (∀ t < m.val, ∀ c, sv chunks.val slots.val (k.val + t) = some c →
             recs.val[t]? = some c.shard) ∧
           p.2.val = knownL chunks.val slots.val (k.val + m.val)
       | .Err e => e = .Inconsistent ∧ ∃ t < m.val, ∃ c,
           sv chunks.val slots.val (k.val + t) = some c ∧ recs.val[t]? ≠ some c.shard ⦄ := by
-  unfold rules.reencode_loop1
+  unfold environment.rules.reencode_loop1
   have hwl : word.length = k.val + j.val := by
     rw [alloc.vec.Vec.length, hw]; simp [horig]; simp [alloc.vec.Vec.length] at hrec; omega
   step*
@@ -281,10 +281,10 @@ theorem reconstruct_loop1_spec {H C T P : Type _} (hi : commonware_cryptography.
     (hjm : j.val ≤ m.val) (pre : List (Option Digest)) (hpre : pre.length = k.val)
     (hkn : known.val = pre ++ knownR chunks.val slots.val k.val keep.val j.val)
     (hrc : recs.val.map (fun q => (q.1.val, q.2)) = (presR chunks.val slots.val k.val j.val).take keep.val) :
-    rules.reconstruct_loop1 (MB hi ci) k m chunks slots keep known recs j ⦃ r =>
+    environment.rules.reconstruct_loop1 (MB hi ci) k m chunks slots keep known recs j ⦃ r =>
       r.1.val = pre ++ knownR chunks.val slots.val k.val keep.val m.val ∧
       r.2.val.map (fun q => (q.1.val, q.2)) = (presR chunks.val slots.val k.val m.val).take keep.val ⦄ := by
-  unfold rules.reconstruct_loop1
+  unfold environment.rules.reconstruct_loop1
   have hknl : known.length = k.val + j.val := by
     rw [alloc.vec.Vec.length, hkn]; simp [knownR, hpre]
   have hrcl : recs.length = min (presR chunks.val slots.val k.val j.val).length keep.val := by
@@ -391,9 +391,9 @@ theorem verify_loop0_spec {H C T P : Type _} (hi : commonware_cryptography.forma
     (missing : alloc.vec.Vec Shard) (i : Std.Usize) (hl : known.length ≤ word.length)
     (hik : i.val ≤ known.length)
     (hm : missing.val = missingL (word.val.take i.val) (known.val.take i.val)) :
-    rules.verify_commitment_loop0 (MB hi ci) word known missing i ⦃ r =>
+    environment.rules.verify_commitment_loop0 (MB hi ci) word known missing i ⦃ r =>
       r.val = missingL word.val known.val ⦄ := by
-  unfold rules.verify_commitment_loop0
+  unfold environment.rules.verify_commitment_loop0
   have hl' : known.val.length ≤ word.val.length := hl
   have hik' : i.val ≤ known.val.length := hik
   step*
@@ -439,9 +439,9 @@ theorem verify_loop1_spec (known : Slice (Option Digest)) (hashed digests : allo
     (hh : hashed.val = (missingL word known.val).map g)
     (hd : digests.val = fill g (word.take i.val) (known.val.take i.val))
     (hn : next.val = ((known.val.take i.val).filter (fun k => k.isNone)).length) :
-    rules.verify_commitment_loop1 known hashed digests next i ⦃ r =>
+    environment.rules.verify_commitment_loop1 known hashed digests next i ⦃ r =>
       r.val = fill g word known.val ⦄ := by
-  unfold rules.verify_commitment_loop1
+  unfold environment.rules.verify_commitment_loop1
   have hik' : i.val ≤ known.val.length := hik
   have hl' : known.val.length ≤ word.length := hl
   step*

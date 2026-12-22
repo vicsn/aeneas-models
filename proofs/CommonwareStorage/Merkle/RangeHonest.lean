@@ -4,7 +4,7 @@ public import CommonwareStorage.Merkle.HonestProof
 
 /-! # `range_root` accepts the honest range proof
 
-Production's range verifier `range.range_root` (`storage/src/merkle/proof/range.rs`), without
+The model's range verifier `range.range_root` (`storage/src/merkle/formal/environment/proof/range.rs`), without
 collection, returns the honest root `honestRootN` when given the honest proof digests
 `proofDigests` of the locations `[s, e)` of a structure, for any number of inactive peaks:
 `range_list` rebuilds each overlapping peak from its sibling digests (`sibsN`) and lists the honest

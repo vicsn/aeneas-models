@@ -9,7 +9,7 @@ public import CommonwareStorage.Merkle.MultiReject
 Proves `verify_range_binding` and `verify_multi_binding` of
 `storage/src/merkle/formal/claims.rs`: once production's public verifiers accept both proofs, the
 roots they rebuilt are those of `range_root` and `multi_root` (`Surface.lean`), on the inputs the
-claims pass them (for multi-proofs, the inputs `Proof::multi_inputs` returns, which the claim
+claims pass them (for multi-proofs, the inputs `multi_inputs` returns, which the claim
 computes with the same call), and `extract_range` and `extract_multi` find the collision.
 Checked; nothing here is trusted.
 -/

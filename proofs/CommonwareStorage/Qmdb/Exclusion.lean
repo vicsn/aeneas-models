@@ -9,7 +9,7 @@ public import LawfulCheck.Slice
 
 Proves `exclusion_sound` and `exclusion_complete` of
 `storage/src/qmdb/current/ordered/formal/claims.rs` about production's `excludes`
-(`current/ordered/exclusion.rs`). Checked; nothing here is trusted.
+(`current/ordered/proof.rs`). Checked; nothing here is trusted.
 
 Keys are `u64`, ordered by their values. Production's `find_next_key`
 (`any/ordered/mod.rs`, using `slice::partition_point`) returns the cyclic successor (`IsSucc`)

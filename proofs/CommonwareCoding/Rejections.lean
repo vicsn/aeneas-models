@@ -20,7 +20,7 @@ open collect modelspec layout unique
 
 /-- What decode returns when `collect` cannot succeed, on any backend whose `bytes` is `bf` and whose
 `supports` is `sp`: its errors before `collect`, or the error of `collect`. -/
-theorem decode_pre {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem decode_pre {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (bf : Shard → Slice Std.U8) (hbf : ∀ s, inst.bytes env s = ok (bf s))
     (sp : Std.Usize → Std.Usize → Bool) (hsp : ∀ k m, inst.supports env k m = ok (sp k m))
     (total min : Std.U16)
@@ -34,9 +34,9 @@ theorem decode_pre {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (e
     (hcol : ∀ (s : Std.Usize) (h : 0 < chunks.val.length),
       s.val = (bf (chunks.val[0]'h).shard).length → s.val ≤ 4294967295 →
       total.val * s.val ≤ Usize.max / 2 →
-      rules.collect inst env total root s chunks ⦃ r => ∃ e, r = .Err e ∧ Q (.Err e) ⦄) :
-    rules.decode inst env total min root chunks ⦃ Q ⦄ := by
-  unfold rules.decode
+      environment.rules.collect inst env total root s chunks ⦃ r => ∃ e, r = .Err e ∧ Q (.Err e) ⦄) :
+    environment.rules.decode inst env total min root chunks ⦃ Q ⦄ := by
+  unfold environment.rules.decode
   simp only [hsp, hbf, max_data_eq, bind_tc_ok]
   step*
   · apply hempty
@@ -69,15 +69,15 @@ theorem decode_pre {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (e
       intro h; exact hb2f (hb2.2 h.2)
 
 /-- `collect` names only an index that occurs twice, whether or not the shards are fine. -/
-theorem collect_loop1_dup {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem collect_loop1_dup {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (sf : Digest → Digest → Bool) (hsf : ∀ a b, inst.same env a b = ok (sf a b))
     (bf : Shard → Slice Std.U8) (hbf : ∀ s, inst.bytes env s = ok (bf s))
     (total : Std.U16) (root : Digest) (shard_len : Std.Usize) (chunks : Slice CS)
     (slots : alloc.vec.Vec (Option Std.Usize)) (j : Std.Usize)
     (hj : j.val ≤ chunks.length) (hs : Slots chunks.val total.val j.val slots.val) :
-    rules.collect_loop1 inst env total root shard_len chunks slots j ⦃ r =>
+    environment.rules.collect_loop1 inst env total root shard_len chunks slots j ⦃ r =>
       ∀ x, r = .Err (.DuplicateIndex x) → 2 ≤ chunks.val.countP (fun c => c.index = x) ⦄ := by
-  unfold rules.collect_loop1
+  unfold environment.rules.collect_loop1
   simp only [hsf, hbf, bind_tc_ok]
   step*
   · have hjl : j.val < chunks.length := by scalar_tac
@@ -126,13 +126,13 @@ theorem collect_loop1_dup {B T P : Type _} (inst : rules.Backend B Shard Digest 
 termination_by chunks.length - j.val
 decreasing_by scalar_decr_tac
 
-theorem collect_dup {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem collect_dup {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (sf : Digest → Digest → Bool) (hsf : ∀ a b, inst.same env a b = ok (sf a b))
     (bf : Shard → Slice Std.U8) (hbf : ∀ s, inst.bytes env s = ok (bf s))
     (total : Std.U16) (root : Digest) (shard_len : Std.Usize) (chunks : Slice CS) :
-    rules.collect inst env total root shard_len chunks ⦃ r =>
+    environment.rules.collect inst env total root shard_len chunks ⦃ r =>
       ∀ x, r = .Err (.DuplicateIndex x) → 2 ≤ chunks.val.countP (fun c => c.index = x) ⦄ := by
-  unfold rules.collect
+  unfold environment.rules.collect
   have h0 := collect_loop0_spec total (alloc.vec.Vec.new (Option Std.Usize)) 0#usize
     (by simp) (by simp) (by simp)
   apply WP.spec_bind h0
@@ -143,7 +143,7 @@ theorem collect_dup {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (
     have := hn _ (List.getElem_mem hi)
     rw [this] at h; cases h
 
-theorem foreign_loop_spec {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem foreign_loop_spec {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (sf : Digest → Digest → Bool) (hsf : ∀ a b, inst.same env a b = ok (sf a b))
     (root : Digest) (cs : Slice CS) (count i : Std.Usize)
     (hi : i.val ≤ cs.length) (room : count.val + (cs.length - i.val) ≤ Usize.max) :
@@ -172,7 +172,7 @@ theorem foreign_loop_spec {B T P : Type _} (inst : rules.Backend B Shard Digest 
 termination_by cs.length - i.val
 decreasing_by all_goals (simp_all; scalar_tac)
 
-theorem rejected_eq {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem rejected_eq {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (sf : Digest → Digest → Bool) (hsf : ∀ a b, inst.same env a b = ok (sf a b))
     (bf : Shard → Slice Std.U8) (hbf : ∀ s, inst.bytes env s = ok (bf s))
     (total : Std.U16) (root : Digest) (width : Std.Usize) (c : CS) :
@@ -195,7 +195,7 @@ theorem rejected_eq {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (
       simp [h1, h2, this]
   · simp [h1]
 
-theorem rejects_loop_spec {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem rejects_loop_spec {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (sf : Digest → Digest → Bool) (hsf : ∀ a b, inst.same env a b = ok (sf a b))
     (bf : Shard → Slice Std.U8) (hbf : ∀ s, inst.bytes env s = ok (bf s))
     (total : Std.U16) (root : Digest) (chunks : Slice CS) (width i : Std.Usize) :
@@ -208,7 +208,7 @@ theorem rejects_loop_spec {B T P : Type _} (inst : rules.Backend B Shard Digest 
 termination_by chunks.length - i.val
 decreasing_by all_goals (simp_all; scalar_tac)
 
-theorem rejects_spec {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem rejects_spec {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (sf : Digest → Digest → Bool) (hsf : ∀ a b, inst.same env a b = ok (sf a b))
     (bf : Shard → Slice Std.U8) (hbf : ∀ s, inst.bytes env s = ok (bf s))
     (total : Std.U16) (root : Digest) (chunks : Slice CS) :
@@ -252,7 +252,7 @@ theorem not_nodup_two (L : List CS) (i j : Nat) (hi : i < L.length) (hj : j < L.
   exact this
 
 /-- `decode_rejects_duplicates` holds, for every backend. -/
-theorem decode_rejects_duplicates_true {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem decode_rejects_duplicates_true {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (input : formal.claims.inputs.DecodeRejectsDuplicates)
     (hb : ∀ x s, ∃ v, inst.bytes x s = ok v) (hsup : ∀ x k m, ∃ v, inst.supports x k m = ok v)
     (hsm : ∀ x a b, ∃ v, inst.same x a b = ok v) :
@@ -350,7 +350,7 @@ theorem decode_rejects_duplicates_true {B T P : Type _} (inst : rules.Backend B 
       · rfl
 
 /-- `decode_rejects_other_commitments` holds, for every backend. -/
-theorem decode_rejects_other_commitments_true {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem decode_rejects_other_commitments_true {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (input : formal.claims.inputs.DecodeRejectsOtherCommitments)
     (hb : ∀ x s, ∃ v, inst.bytes x s = ok v) (hsup : ∀ x k m, ∃ v, inst.supports x k m = ok v)
     (hsm : ∀ x a b, ∃ v, inst.same x a b = ok v) :

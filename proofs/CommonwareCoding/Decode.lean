@@ -32,11 +32,11 @@ abbrev hs (f : Slice Std.U8 → Digest) (x : Shard) : Digest := f (alloc.vec.Vec
 include hf hbd hrt in
 theorem verify_commitment_spec (root : Digest) (word : Slice Shard) (known : Slice (Option Digest))
     (hl : known.length = word.length) :
-    rules.verify_commitment (MB hi ci) model root word known ⦃ r =>
+    environment.rules.verify_commitment (MB hi ci) model root word known ⦃ r =>
       (r = .Ok () ∨ r = .Err .Inconsistent) ∧
       ∀ s : Slice Digest, s.val = fill (hs f) word.val known.val →
         (r = .Ok () ↔ rt (bd s) = root) ⦄ := by
-  unfold rules.verify_commitment
+  unfold environment.rules.verify_commitment
   have h0 := verify_loop0_spec hi ci word known (alloc.vec.Vec.new _) 0#usize (le_of_eq hl) (by simp)
     (by simp [missingL])
   apply WP.spec_bind h0
@@ -54,8 +54,8 @@ theorem verify_commitment_spec (root : Digest) (word : Slice Shard) (known : Sli
     (le_of_eq hl) (by simp) (by rw [hhashed, ← hmiss]; simp [hs]) (by simp [fill]) (by simp)
   apply WP.spec_bind h2
   intro digests hdig
-  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.build,
-    formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.root,
+  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.build,
+    formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.root,
     hbd, hrt, bind_tc_ok]
   have hs_eq : ∀ s : Slice Digest, s.val = fill (hs f) word.val known.val →
       s = alloc.vec.Vec.deref digests := by
@@ -98,7 +98,7 @@ theorem reencode_spec (k m : Std.Usize) (chunks : Slice CS) (slots : Slice (Opti
     (hok : ∀ j (hj : j < slots.length) p, slots.val[j] = some p → p.val < chunks.length)
     (hpl : provided.length = k.val)
     (hprov : provided.val.map (fun q => (q.1.val, q.2)) = prov chunks.val slots.val k.val) :
-    rules.reencode (MB hi ci) model k m chunks slots provided ⦃ r =>
+    environment.rules.reencode (MB hi ci) model k m chunks slots provided ⦃ r =>
       (∀ p, r = .Ok p → ∃ w ∈ table model, WF w (k.val + m.val) ∧ p.1.val = w ∧
         Agree chunks.val slots.val (k.val + m.val) w ∧
         KnownOK chunks.val slots.val (k.val + m.val) w p.2.val) ∧
@@ -116,7 +116,7 @@ theorem reencode_spec (k m : Std.Usize) (chunks : Slice CS) (slots : Slice (Opti
     cases hq : provided.val[i]? with
     | none => simp [hq] at h2
     | some q => simp [hq] at h2 ⊢; exact h2.2
-  unfold rules.reencode
+  unfold environment.rules.reencode
   have h0 := reencode_loop0_spec hi ci k provided (alloc.vec.Vec.new _) 0#usize (by simp [hpl])
     (by simp) (by simp)
   apply WP.spec_bind h0
@@ -267,7 +267,7 @@ theorem reconstruct_spec (k m : Std.Usize) (chunks : Slice CS) (slots : Slice (O
     (hok : ∀ j (hj : j < slots.length) p, slots.val[j] = some p → p.val < chunks.length)
     (hpl : provided.length < k.val)
     (hprov : provided.val.map (fun q => (q.1.val, q.2)) = prov chunks.val slots.val k.val) :
-    rules.reconstruct (MB hi ci) model k m chunks slots provided ⦃ r =>
+    environment.rules.reconstruct (MB hi ci) model k m chunks slots provided ⦃ r =>
       (∀ p, r = .Ok p → ∃ w ∈ table model, WF w (k.val + m.val) ∧ p.1.val = w ∧
         KnownOK chunks.val slots.val (k.val + m.val) w p.2.val) ∧
       (MDS (table model) (k.val + m.val) k.val →
@@ -280,7 +280,7 @@ theorem reconstruct_spec (k m : Std.Usize) (chunks : Slice CS) (slots : Slice (O
     have : (q.1.val, q.2) ∈ prov chunks.val slots.val k.val := by
       rw [← hprov]; exact List.mem_map_of_mem hq
     exact (mem_prov _ _ _ _).1 this
-  unfold rules.reconstruct
+  unfold environment.rules.reconstruct
   step*
   have hkv : keep.val = k.val - provided.length := by rw [keep_post]; simp
   apply WP.spec_bind (known0_loop_spec k chunks slots (alloc.vec.Vec.new _) 0#usize (by omega) hok

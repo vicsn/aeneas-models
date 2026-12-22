@@ -66,8 +66,8 @@ theorem zf_set (s : Slice Std.U16) (i : Std.Usize) (x : Std.U16) (k : Nat)
   exact ⟨add_cast _ _ _ hs, sub_cast _ _ _ hd⟩
 
 @[step] theorem mul_mod.spec (a b : Std.U16) :
-    engine.fwht.mul_mod a b ⦃ r => (r.val : Z) = (a.val : Z) * (b.val : Z) ⦄ := by
-  unfold engine.fwht.mul_mod
+    formal.environment.model.fwht.mul_mod a b ⦃ r => (r.val : Z) = (a.val : Z) * (b.val : Z) ⦄ := by
+  unfold formal.environment.model.fwht.mul_mod
   simp only [engine.GF_BITS]
   have ha := u16_lt a
   have hb := u16_lt b
@@ -656,10 +656,10 @@ theorem scale_loop.spec (L : Nat) (data0 data kernel : Slice Std.U16) (count i :
     (hL : data.val.length = L) (hc1 : count.val ≤ L) (hc2 : count.val ≤ kernel.val.length)
     (hi : i.val ≤ count.val)
     (hinv : ∀ j < L, zf data j = if j < i.val then zf data0 j * zf kernel j else zf data0 j) :
-    engine.fwht.scale_loop data kernel count i ⦃ res =>
+    formal.environment.model.fwht.scale_loop data kernel count i ⦃ res =>
       res.val.length = L ∧
       ∀ j < L, zf res j = if j < count.val then zf data0 j * zf kernel j else zf data0 j ⦄ := by
-  unfold engine.fwht.scale_loop
+  unfold formal.environment.model.fwht.scale_loop
   split
   · rename_i hlt
     have hlt' : i.val < count.val := by scalar_tac
@@ -696,10 +696,10 @@ decreasing_by scalar_decr_tac
 data. -/
 @[step] theorem scale.spec (data kernel : Slice Std.U16)
     (hk : data.val.length ≤ kernel.val.length) :
-    engine.fwht.scale data kernel ⦃ res =>
+    formal.environment.model.fwht.scale data kernel ⦃ res =>
       res.val.length = data.val.length ∧
       ∀ j < data.val.length, zf res j = zf data j * zf kernel j ⦄ := by
-  unfold engine.fwht.scale
+  unfold formal.environment.model.fwht.scale
   simp only []
   split
   · rename_i hlt
@@ -720,10 +720,10 @@ data. -/
 @[step] theorem convolve.spec (k : Nat) (data kernel : Slice Std.U16) (m : Std.Usize)
     (hk : k ≤ 16) (hL : data.val.length = 2 ^ k) (hK : kernel.val.length = 2 ^ k)
     (hm : m.val ≤ 2 ^ k) :
-    engine.fwht.convolve data m kernel ⦃ r =>
+    formal.environment.model.fwht.convolve data m kernel ⦃ r =>
       r.val.length = 2 ^ k ∧
       ∀ i < 2 ^ k, zf r i = locator.convolve k m.val (zf kernel) (zf data) i ⦄ := by
-  unfold engine.fwht.convolve
+  unfold formal.environment.model.fwht.convolve
   step with transform.spec_schedule k data m hk hL hm as ⟨data1, hl1, hd1⟩
   step with scale.spec data1 kernel (by omega) as ⟨data2, hl2, hd2⟩
   step with transform.spec_schedule k data2 (Slice.len data2) hk (by omega) (by simp; omega)
@@ -742,8 +742,8 @@ data. -/
 
 theorem log2_loop.spec (e : Nat) (shift : Std.U32) (rest : Std.Usize) (hr : rest.val = 2 ^ e)
     (hs : shift.val + e ≤ 64) :
-    engine.fwht.log2_loop shift rest ⦃ r => r.val = shift.val + e ⦄ := by
-  unfold engine.fwht.log2_loop
+    formal.environment.model.fwht.log2_loop shift rest ⦃ r => r.val = shift.val + e ⦄ := by
+  unfold formal.environment.model.fwht.log2_loop
   split
   · rename_i hgt
     have hgt' : 1 < 2 ^ e := by scalar_tac
@@ -777,9 +777,9 @@ decreasing_by omega
 theorem copy_logarithms_loop.spec (L : Nat) (kernel : Slice Std.U16) (log : Table)
     (i : Std.Usize) (hL : kernel.val.length = L) (hlen : L ≤ 65536) (hi : i.val ≤ L)
     (hinv : ∀ j < i.val, sget kernel j = get log j) :
-    engine.fwht.copy_logarithms_loop kernel log i ⦃ res =>
+    formal.environment.model.fwht.copy_logarithms_loop kernel log i ⦃ res =>
       res.val.length = L ∧ ∀ j < L, sget res j = get log j ⦄ := by
-  unfold engine.fwht.copy_logarithms_loop
+  unfold formal.environment.model.fwht.copy_logarithms_loop
   simp only []
   split
   · rename_i hlt
@@ -810,9 +810,9 @@ theorem rotate_entries_loop.spec (L : Nat) (kernel0 kernel : Slice Std.U16) (shi
     (i : Std.Usize) (hs : shift.val < 16) (hL : kernel.val.length = L) (hi : i.val ≤ L)
     (hinv : ∀ j < L, zf kernel j
       = if j < i.val then 2 ^ (16 - shift.val) * zf kernel0 j else zf kernel0 j) :
-    engine.fwht.rotate_entries_loop kernel shift i ⦃ res =>
+    formal.environment.model.fwht.rotate_entries_loop kernel shift i ⦃ res =>
       res.val.length = L ∧ ∀ j < L, zf res j = 2 ^ (16 - shift.val) * zf kernel0 j ⦄ := by
-  unfold engine.fwht.rotate_entries_loop
+  unfold formal.environment.model.fwht.rotate_entries_loop
   simp only []
   split
   · rename_i hlt
@@ -848,10 +848,10 @@ decreasing_by scalar_decr_tac
 with zero at zero, divided by `2^k` modulo 65535. -/
 @[step] theorem fill_log_walsh.spec (k : Nat) (kernel : Slice Std.U16) (log : Table)
     (hk : k ≤ 16) (hL : kernel.val.length = 2 ^ k) :
-    engine.fwht.fill_log_walsh kernel log ⦃ r =>
+    formal.environment.model.fwht.fill_log_walsh kernel log ⦃ r =>
       r.val.length = 2 ^ k ∧
       ∀ j < 2 ^ k, zf r j = 2 ^ (16 - k) * wht k (logZ log) j ⦄ := by
-  unfold engine.fwht.fill_log_walsh
+  unfold formal.environment.model.fwht.fill_log_walsh
   simp only [engine.GF_BITS]
   have h1 := two_pow_le k k (Nat.le_refl _) hk
   have hpos : 0 < 2 ^ k := Nat.two_pow_pos k
@@ -899,10 +899,10 @@ with zero at zero, divided by `2^k` modulo 65535. -/
 
 @[step] theorem log_walsh.spec (k : Nat) (n : Std.Usize) (log : Table)
     (hk : k ≤ 16) (hn : n.val = 2 ^ k) :
-    engine.fwht.new_log_walsh n log ⦃ r =>
+    formal.environment.model.fwht.new_log_walsh n log ⦃ r =>
       r.val.length = 2 ^ k ∧
       ∀ j < 2 ^ k, zf r.slice j = 2 ^ (16 - k) * wht k (logZ log) j ⦄ := by
-  unfold engine.fwht.new_log_walsh
+  unfold formal.environment.model.fwht.new_log_walsh
   step as ⟨kernel, hv, hlen⟩
   simp only [alloc.vec.Vec.deref_mut, lift]
   step with fill_log_walsh.spec k kernel.slice log hk (by rw [← hn, ← hlen]; rfl)

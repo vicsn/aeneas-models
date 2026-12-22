@@ -43,7 +43,7 @@ theorem array_ne_ok (a b : Digest) :
 
 theorem checkP_ok {P : Type _} (f : Slice Std.U8 → Digest) (lv : P → Std.U32)
     (vf : P → Std.U32 → Digest → Digest → Bool) (total : Std.U16) (commitment : Digest)
-    (index : Std.U16) (shard : Shard) (sidx : Std.U16) (proof : P) (x : rules.Checked Digest Shard)
+    (index : Std.U16) (shard : Shard) (sidx : Std.U16) (proof : P) (x : environment.rules.Checked Digest Shard)
     (h : checkP f lv vf total commitment index shard sidx proof = .Ok x) :
     x = { root := commitment, shard := shard, index := index, digest := f (alloc.vec.Vec.deref shard) } ∧
       vf proof (UScalar.cast .U32 index) (f (alloc.vec.Vec.deref shard)) commitment = true := by

@@ -5,7 +5,7 @@ public import LawfulCheck.Result
 
 /-! # Range proofs bind every location they open
 
-Specs of `storage/src/merkle/proof/range.rs` and of the range collision search in
+Specs of `storage/src/merkle/formal/environment/proof/range.rs` and of the range collision search in
 `storage/src/merkle/formal/environment/extract.rs`, and the proof of `range_binding`. Checked; nothing here is
 trusted.
 -/

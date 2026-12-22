@@ -44,8 +44,8 @@ theorem or_bytes (lo hi : Nat) (hlo : lo < 256) : lo ||| hi <<< 8 = lo + 256 * h
   omega
 
 @[step] theorem element.spec (chunk : Chunk) (i : Std.Usize) (hi : i.val < 32) :
-    engine.element chunk i ⦃ r => r.val = elem chunk i.val ⦄ := by
-  unfold engine.element
+    formal.environment.model.tables.element chunk i ⦃ r => r.val = elem chunk i.val ⦄ := by
+  unfold formal.environment.model.tables.element
   simp only [engine.SHARD_CHUNK_BYTES]
   step*
   have h2 : i2.val = byte chunk i.val := by rw [i2_post, U8.cast_U16_val_eq, i1_post, byte_eq]
@@ -80,8 +80,8 @@ theorem mul16_chunk_loop.spec (lut : Lut) (x : Chunk) (i : Std.Usize) (x0 : Chun
     (hl : LutSpec lut n) (hi : i.val ≤ 32)
     (hdone : ∀ k < i.val, elem x k = fmul (elem x0 k) n)
     (htodo : ∀ k, i.val ≤ k → k < 32 → byte x k = byte x0 k ∧ byte x (k + 32) = byte x0 (k + 32)) :
-    engine.engine_scalar.mul16_chunk_loop lut x i ⦃ r => ∀ k < 32, elem r k = fmul (elem x0 k) n ⦄ := by
-  unfold engine.engine_scalar.mul16_chunk_loop
+    formal.environment.model.tables.mul16_chunk_loop lut x i ⦃ r => ∀ k < 32, elem r k = fmul (elem x0 k) n ⦄ := by
+  unfold formal.environment.model.tables.mul16_chunk_loop
   simp only [engine.SHARD_CHUNK_BYTES]
   step*
   case x0 => exact x0
@@ -95,7 +95,7 @@ theorem mul16_chunk_loop.spec (lut : Lut) (x : Chunk) (i : Std.Usize) (x0 : Chun
         (htodo i.val (Nat.le_refl _) hlt).1, (htodo i.val (Nat.le_refl _) hlt).2]
     intro k hk
     unfold elem
-    rw [a_post, x1_post, byte_set _ _ _ _ (by omega), byte_set _ _ _ _ (by omega),
+    rw [x2_post, x1_post, byte_set _ _ _ _ (by omega), byte_set _ _ _ _ (by omega),
       byte_set _ _ _ _ (by omega), byte_set _ _ _ _ (by omega), h7]
     by_cases hki : k = i.val
     · rw [hki]
@@ -111,7 +111,7 @@ theorem mul16_chunk_loop.spec (lut : Lut) (x : Chunk) (i : Std.Usize) (x0 : Chun
   case htodo =>
     have h7 : i7.val = i.val + 32 := by scalar_tac
     intro k hk1 hk2
-    rw [a_post, x1_post, byte_set _ _ _ _ (by scalar_tac), byte_set _ _ _ _ (by scalar_tac),
+    rw [x2_post, x1_post, byte_set _ _ _ _ (by scalar_tac), byte_set _ _ _ _ (by scalar_tac),
       byte_set _ _ _ _ (by scalar_tac), byte_set _ _ _ _ (by scalar_tac), h7]
     have e0 : ¬ k = i.val := by scalar_tac
     have e1 : ¬ k = i.val + 32 := by omega
@@ -124,8 +124,8 @@ termination_by 32 - i.val
 decreasing_by all_goals scalar_decr_tac
 
 @[step] theorem mul16_chunk.spec (lut : Lut) (x : Chunk) (n : Nat) (hl : LutSpec lut n) :
-    engine.engine_scalar.mul16_chunk lut x ⦃ r => ∀ k < 32, elem r k = fmul (elem x k) n ⦄ := by
-  unfold engine.engine_scalar.mul16_chunk
+    formal.environment.model.tables.mul16_chunk lut x ⦃ r => ∀ k < 32, elem r k = fmul (elem x k) n ⦄ := by
+  unfold formal.environment.model.tables.mul16_chunk
   exact mul16_chunk_loop.spec lut x 0#usize x n hl (by simp) (by simp) (fun _ _ _ => ⟨rfl, rfl⟩)
 
 /-- XOR of two elements, byte by byte. -/
@@ -146,9 +146,9 @@ theorem mul16_add_chunk_loop.spec (lut : Lut) (x y : Chunk) (i : Std.Usize) (x0 
     (n : Nat) (hl : LutSpec lut n) (hi : i.val ≤ 32)
     (hdone : ∀ k < i.val, elem x k = elem x0 k ^^^ fmul (elem y k) n)
     (htodo : ∀ k, i.val ≤ k → k < 32 → byte x k = byte x0 k ∧ byte x (k + 32) = byte x0 (k + 32)) :
-    engine.engine_scalar.mul16_add_chunk_loop lut x y i ⦃ r =>
+    formal.environment.model.tables.mul16_add_chunk_loop lut x y i ⦃ r =>
       ∀ k < 32, elem r k = elem x0 k ^^^ fmul (elem y k) n ⦄ := by
-  unfold engine.engine_scalar.mul16_add_chunk_loop
+  unfold formal.environment.model.tables.mul16_add_chunk_loop
   simp only [engine.SHARD_CHUNK_BYTES]
   step*
   case x0 => exact x0
@@ -171,7 +171,7 @@ theorem mul16_add_chunk_loop.spec (lut : Lut) (x y : Chunk) (i : Std.Usize) (x0 
     by_cases hki : k = i.val
     · rw [hki, ← hprod]
       unfold elem
-      rw [a_post, x1_post, byte_set _ _ _ _ (by omega), byte_set _ _ _ _ (by omega),
+      rw [x2_post, x1_post, byte_set _ _ _ _ (by omega), byte_set _ _ _ _ (by omega),
         byte_set _ _ _ _ (by omega), byte_set _ _ _ _ (by omega), h10]
       have e1 : ¬ i.val = i.val + 32 := by omega
       simp only [e1, ite_false, ite_true]
@@ -180,7 +180,7 @@ theorem mul16_add_chunk_loop.spec (lut : Lut) (x y : Chunk) (i : Std.Usize) (x0 
       omega
     · rw [← hdone k (by scalar_tac)]
       unfold elem
-      rw [a_post, x1_post, byte_set _ _ _ _ (by omega), byte_set _ _ _ _ (by omega),
+      rw [x2_post, x1_post, byte_set _ _ _ _ (by omega), byte_set _ _ _ _ (by omega),
         byte_set _ _ _ _ (by omega), byte_set _ _ _ _ (by omega), h10]
       have e1 : ¬ k = i.val + 32 := by scalar_tac
       have e2 : ¬ k + 32 = i.val := by omega
@@ -189,7 +189,7 @@ theorem mul16_add_chunk_loop.spec (lut : Lut) (x y : Chunk) (i : Std.Usize) (x0 
   case htodo =>
     have h10 : i10.val = i.val + 32 := by scalar_tac
     intro k hk1 hk2
-    rw [a_post, x1_post, byte_set _ _ _ _ (by scalar_tac), byte_set _ _ _ _ (by scalar_tac),
+    rw [x2_post, x1_post, byte_set _ _ _ _ (by scalar_tac), byte_set _ _ _ _ (by scalar_tac),
       byte_set _ _ _ _ (by scalar_tac), byte_set _ _ _ _ (by scalar_tac), h10]
     have e0 : ¬ k = i.val := by scalar_tac
     have e1 : ¬ k = i.val + 32 := by omega
@@ -202,9 +202,9 @@ termination_by 32 - i.val
 decreasing_by all_goals scalar_decr_tac
 
 @[step] theorem mul16_add_chunk.spec (lut : Lut) (x y : Chunk) (n : Nat) (hl : LutSpec lut n) :
-    engine.engine_scalar.mul16_add_chunk lut x y ⦃ r =>
+    formal.environment.model.tables.mul16_add_chunk lut x y ⦃ r =>
       ∀ k < 32, elem r k = elem x k ^^^ fmul (elem y k) n ⦄ := by
-  unfold engine.engine_scalar.mul16_add_chunk
+  unfold formal.environment.model.tables.mul16_add_chunk
   exact mul16_add_chunk_loop.spec lut x y 0#usize x n hl (by simp) (by simp)
     (fun _ _ _ => ⟨rfl, rfl⟩)
 

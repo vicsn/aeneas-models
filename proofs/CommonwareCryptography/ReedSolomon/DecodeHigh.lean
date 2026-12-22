@@ -3,7 +3,7 @@ public import CommonwareCryptography.ReedSolomon.EncodeHigh
 
 /-! # The high-rate decoder
 
-Production's `decode_high` (`rate/schedule.rs`), run on shards of one field element each with
+The model's `decode_high` (`formal/environment/model/schedule.rs`), run on shards of one field element each with
 the erasure locator that `indicator_high` and `convolve` compute, restores every erased value of the
 codeword polynomial when the erased points are at most a chunk: `decode_high.spec`. The claim
 `decode_high_restores_erasures` follows from it and `encode_high.spec`. Checked; nothing here
@@ -36,16 +36,16 @@ abbrev Flags := formal.environment.model.rate.Flags
 
 /-- How the schedules read the flags. -/
 abbrev FInst :=
-  formal.environment.model.rate.Flags.Insts.Commonware_cryptographyReed_solomonRateScheduleReceived
+  formal.environment.model.rate.Flags.Insts.Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleReceived
 
 /-- Whether position `p` holds a received shard. -/
 def recv (fl : Flags) (p : Nat) : Bool := decide (p < fl.data.val.length) && fl.data.val[p]!
 
 theorem received.spec (fl : Flags) (i : Std.Usize) :
     FInst.received fl i ⦃ b => b = recv fl i.val ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleReceived.received
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleReceived.received
     fl i ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleReceived.received
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleReceived.received
   dsimp only
   split
   · have hlt : i.val < fl.data.val.length := by scalar_tac
@@ -82,10 +82,10 @@ theorem card_Er (fl : Flags) (O R c : Nat) : (Er fl O R c).card + (Kn fl O R c).
 
 theorem mark_missing_loop.spec (er : Slice Std.U16) (fl : Flags) (stop i : Std.Usize)
     (hstop : stop.val ≤ er.val.length) :
-    rate.schedule.mark_missing_loop FInst er fl stop i ⦃ r =>
+    formal.environment.model.schedule.mark_missing_loop FInst er fl stop i ⦃ r =>
       r.val.length = er.val.length ∧ ∀ j, sget r j =
         if i.val ≤ j ∧ j < stop.val ∧ recv fl j = false then 1 else sget er j ⦄ := by
-  unfold rate.schedule.mark_missing_loop
+  unfold formal.environment.model.schedule.mark_missing_loop
   split
   · have hlt : i.val < stop.val := by scalar_tac
     step with received.spec fl i as ⟨b, hb⟩
@@ -129,10 +129,10 @@ decreasing_by all_goals scalar_decr_tac
 
 theorem fill_ones_loop.spec (er : Slice Std.U16) (stop i : Std.Usize)
     (hstop : stop.val ≤ er.val.length) :
-    rate.schedule.fill_ones_loop er stop i ⦃ r =>
+    formal.environment.model.schedule.fill_ones_loop er stop i ⦃ r =>
       r.val.length = er.val.length ∧ ∀ j, sget r j =
         if i.val ≤ j ∧ j < stop.val then 1 else sget er j ⦄ := by
-  unfold rate.schedule.fill_ones_loop
+  unfold formal.environment.model.schedule.fill_ones_loop
   split
   · have hlt : i.val < stop.val := by scalar_tac
     step as ⟨er1, her1⟩
@@ -157,11 +157,11 @@ decreasing_by scalar_decr_tac
 theorem indicator_high.spec (er : Slice Std.U16) (O R : Std.Usize) (fl : Flags) (mu : Nat)
     (hch : Chunk O.val R.val (2 ^ mu) mu) (hlen : 2 ^ mu + O.val ≤ er.val.length)
     (hz : ∀ j, sget er j = 0) :
-    rate.schedule.indicator_high FInst er O R fl ⦃ res =>
+    formal.environment.model.schedule.indicator_high FInst er O R fl ⦃ res =>
       res.1.val = 2 ^ mu + O.val ∧ res.2.val.length = er.val.length ∧
       ∀ j, sget res.2 j = if j ∈ Er fl O.val R.val (2 ^ mu) then 1 else 0 ⦄ := by
   obtain ⟨hO, hR, -, hR1, hR2, hO2⟩ := hch
-  unfold rate.schedule.indicator_high
+  unfold formal.environment.model.schedule.indicator_high
   step with next_power_of_two.spec R mu hR1 hR2
     (Chunk.mu_le ⟨hO, hR, rfl, hR1, hR2, hO2⟩) as ⟨cs, hcs⟩
   step as ⟨e, he⟩
@@ -381,12 +381,12 @@ theorem wv_zero_of_wg {a : Work} {k : Nat} (h : wg a k = 0) : wv a k = 0 :=
 theorem scale_received_loop.spec (wk : Work) (er : Slice Std.U16) (fl : Flags)
     (stop i : Std.Usize) (ht : Tabs wk) (hstop : stop.val ≤ wk.elements.data.val.length)
     (hstop' : stop.val ≤ er.val.length) :
-    rate.schedule.scale_received_loop WInst FInst wk er fl stop i ⦃ r => WSame wk r ∧
+    formal.environment.model.schedule.scale_received_loop WInst FInst wk er fl stop i ⦃ r => WSame wk r ∧
       ∀ p, wv r p =
         if i.val ≤ p ∧ p < stop.val
           then (if recv fl p = true then fmul (wv wk p) (sget er p) else 0)
         else wv wk p ⦄ := by
-  unfold rate.schedule.scale_received_loop
+  unfold formal.environment.model.schedule.scale_received_loop
   split
   · have hlt : i.val < stop.val := by scalar_tac
     have tail : ∀ w1 : Work, WSame wk w1 →
@@ -395,7 +395,7 @@ theorem scale_received_loop.spec (wk : Work) (er : Slice Std.U16) (fl : Flags)
           else wv wk p) →
         (do
           let i1 ← i + 1#usize
-          rate.schedule.scale_received_loop WInst FInst w1 er fl stop i1) ⦃ r => WSame wk r ∧
+          formal.environment.model.schedule.scale_received_loop WInst FInst w1 er fl stop i1) ⦃ r => WSame wk r ∧
             ∀ p, wv r p =
               if i.val ≤ p ∧ p < stop.val
                 then (if recv fl p = true then fmul (wv wk p) (sget er p) else 0)
@@ -448,12 +448,12 @@ decreasing_by all_goals scalar_decr_tac
 theorem reveal_missing_loop.spec (wk : Work) (er : Slice Std.U16) (fl : Flags)
     (stop i : Std.Usize) (ht : Tabs wk) (hstop : stop.val ≤ wk.elements.data.val.length)
     (hstop' : stop.val ≤ er.val.length) :
-    rate.schedule.reveal_missing_loop WInst FInst wk er fl stop i ⦃ r => WSame wk r ∧
+    formal.environment.model.schedule.reveal_missing_loop WInst FInst wk er fl stop i ⦃ r => WSame wk r ∧
       ∀ p, wv r p =
         if i.val ≤ p ∧ p < stop.val ∧ recv fl p = false
           then fmul (wv wk p) (65535 - sget er p)
         else wv wk p ⦄ := by
-  unfold rate.schedule.reveal_missing_loop
+  unfold formal.environment.model.schedule.reveal_missing_loop
   simp only [engine.GF_MODULUS]
   split
   · have hlt : i.val < stop.val := by scalar_tac
@@ -463,7 +463,7 @@ theorem reveal_missing_loop.spec (wk : Work) (er : Slice Std.U16) (fl : Flags)
           else wv wk p) →
         (do
           let i1 ← i + 1#usize
-          rate.schedule.reveal_missing_loop WInst FInst w1 er fl stop i1) ⦃ r => WSame wk r ∧
+          formal.environment.model.schedule.reveal_missing_loop WInst FInst w1 er fl stop i1) ⦃ r => WSame wk r ∧
             ∀ p, wv r p =
               if i.val ≤ p ∧ p < stop.val ∧ recv fl p = false
                 then fmul (wv wk p) (65535 - sget er p)
@@ -566,7 +566,7 @@ theorem decode_domain.spec (wk : Work) (O R cs oe : Std.Usize) (er : Slice Std.U
     (hcard : (Er fl O.val R.val (2 ^ mu)).card ≤ 2 ^ mu)
     (hval : ∀ p, p ∈ Kn fl O.val R.val (2 ^ mu) → wg wk p = Polynomial.eval (w p) f)
     (hzero : ∀ x, 2 ^ mu + O.val ≤ x → x < 2 ^ k → Polynomial.eval (w x) f = 0) :
-    rate.schedule.decode_domain WInst FInst wk er fl R cs oe ⦃ r => WSame wk r ∧
+    formal.environment.model.schedule.decode_domain WInst FInst wk er fl R cs oe ⦃ r => WSame wk r ∧
       ∀ p ∈ Er fl O.val R.val (2 ^ mu), wg r p =
         Polynomial.eval (w p) f * ∏ j ∈ (Er fl O.val R.val (2 ^ mu)).erase p, (w p + w j) ⦄ := by
   obtain ⟨hO, hR, -, hR1, hR2, hO2⟩ := hch
@@ -595,7 +595,7 @@ theorem decode_domain.spec (wk : Work) (O R cs oe : Std.Usize) (er : Slice Std.U
     · rw [ifn hr, Polynomial.eval_mul, loc_eval_of_mem _ p ((mem_Er _ _ _ _ _).mpr
         ⟨hp1, Or.inl (by simpa using hr)⟩), mul_zero]
       exact w_zero
-  unfold rate.schedule.decode_domain
+  unfold formal.environment.model.schedule.decode_domain
   step with shard_count.spec wk as ⟨n, hn⟩
   step with scale_received_loop.spec wk er fl R 0#usize ht (by omega) (by omega)
     as ⟨w1, hs1, hv1⟩
@@ -671,7 +671,7 @@ theorem decode_high.spec (wk : Work) (O R : Std.Usize) (er : Slice Std.U16) (fl 
     (hcard : (Er fl O.val R.val (2 ^ mu)).card ≤ 2 ^ mu)
     (hval : ∀ p, p ∈ Kn fl O.val R.val (2 ^ mu) → wg wk p = Polynomial.eval (w p) f)
     (hzero : ∀ x, 2 ^ mu + O.val ≤ x → x < 2 ^ k → Polynomial.eval (w x) f = 0) :
-    rate.schedule.decode_high WInst FInst wk O R er fl cr ⦃ r => WSame wk r ∧
+    formal.environment.model.schedule.decode_high WInst FInst wk O R er fl cr ⦃ r => WSame wk r ∧
       ∀ p ∈ Er fl O.val R.val (2 ^ mu), (2 ^ mu ≤ p ∨ (cr = true ∧ p < R.val)) →
         wg r p = Polynomial.eval (w p) f ⦄ := by
   have hch' := hch
@@ -680,7 +680,7 @@ theorem decode_high.spec (wk : Work) (O R : Std.Usize) (er : Slice Std.U16) (fl 
   have hE16 : ∀ j ∈ Er fl O.val R.val (2 ^ mu), j < 65536 := fun j hj => by
     have := ((mem_Er _ _ _ _ _).mp hj).1
     omega
-  unfold rate.schedule.decode_high
+  unfold formal.environment.model.schedule.decode_high
   step with next_power_of_two.spec R mu hR1 hR2 hch.mu_le as ⟨cs, hcs⟩
   step as ⟨oe, hoe⟩
   step with decode_domain.spec wk O R cs oe er fl mu k f ht hk hch hcs (by omega) hlen hend

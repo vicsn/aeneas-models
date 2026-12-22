@@ -1,7 +1,7 @@
 module
 public import CommonwareCryptography.Sake.Native
 
-/-! What the four production steps of `cryptography/src/handshake/sake/formal.environment.rules.rs` compute on the
+/-! What the four model steps of `cryptography/src/handshake/sake/formal/environment/rules.rs` compute on the
 symbolic instance. Checked. Each step is a Lean function on terms, and each lemma equates it with
 the extracted step, so later proofs read terms instead of monadic code. -/
 

@@ -5,7 +5,7 @@ public import CommonwareCryptography.ReedSolomon.LocatorLow
 
 /-! # The low-rate decoder
 
-Production's `decode_low` (`rate/schedule.rs`), run on one element per shard, restores every
+The model's `decode_low` (`formal/environment/model/schedule.rs`), run on one element per shard, restores every
 erased shard of a codeword from any `original_count` of its shards, given the logarithms of the
 erasure locator. Checked; nothing here is trusted. -/
 
@@ -114,11 +114,11 @@ theorem reveal_value (v : Nat) (hv : v < 65536) (L x : GF) (hL : locator_field.g
 theorem scale_received_loop.spec (e : Work) (er : Slice Std.U16)
     (f : formal.environment.model.rate.Flags) (stop i : Std.Usize) (hg : Good e)
     (hs : stop.val ≤ e.elements.data.val.length) (hel : stop.val ≤ er.val.length) :
-    rate.schedule.scale_received_loop WInst RInst e er f stop i ⦃ o => SameW e o ∧
+    formal.environment.model.schedule.scale_received_loop WInst RInst e er f stop i ⦃ o => SameW e o ∧
       (∀ j, i.val ≤ j → j < stop.val →
         gw o j = if flag f j = true then transform.gx (sget er j) * gw e j else 0) ∧
       ∀ j, (j < i.val ∨ stop.val ≤ j) → gw o j = gw e j ⦄ := by
-  unfold rate.schedule.scale_received_loop
+  unfold formal.environment.model.schedule.scale_received_loop
   split
   · have hlt : i.val < stop.val := by scalar_tac
     step as ⟨b, hb⟩
@@ -162,12 +162,12 @@ decreasing_by all_goals scalar_decr_tac
 theorem reveal_missing_loop.spec (e : Work) (er : Slice Std.U16)
     (f : formal.environment.model.rate.Flags) (stop i : Std.Usize) (hg : Good e)
     (hs : stop.val ≤ e.elements.data.val.length) (hel : stop.val ≤ er.val.length) :
-    rate.schedule.reveal_missing_loop WInst RInst e er f stop i ⦃ o => SameW e o ∧
+    formal.environment.model.schedule.reveal_missing_loop WInst RInst e er f stop i ⦃ o => SameW e o ∧
       (∀ j, i.val ≤ j → j < stop.val →
         gw o j = if flag f j = true then gw e j
           else transform.gx (65535 - sget er j) * gw e j) ∧
       ∀ j, (j < i.val ∨ stop.val ≤ j) → gw o j = gw e j ⦄ := by
-  unfold rate.schedule.reveal_missing_loop
+  unfold formal.environment.model.schedule.reveal_missing_loop
   simp only [engine.GF_MODULUS]
   split
   · have hlt : i.val < stop.val := by scalar_tac
@@ -223,10 +223,10 @@ theorem decode_domain.spec (e : Work) (er : Slice Std.U16) (f : formal.environme
     (hcount : oc.val ≤ (receivedSet f oc.val c.val stop.val).card)
     (hval : ∀ i ∈ receivedSet f oc.val c.val stop.val, gw e i = novEval a c.val i)
     (hpad : ∀ t, oc.val ≤ t → t < c.val → novEval a c.val t = 0) :
-    rate.schedule.decode_domain WInst RInst e er f oc c stop ⦃ o => SameW e o ∧
+    formal.environment.model.schedule.decode_domain WInst RInst e er f oc c stop ⦃ o => SameW e o ∧
       ∀ t < stop.val, t ∈ erasedLow f oc.val c.val stop.val (2 ^ k) →
         gw o t = novEval a c.val t * locProd (erasedLow f oc.val c.val stop.val (2 ^ k)) t ⦄ := by
-  unfold rate.schedule.decode_domain
+  unfold formal.environment.model.schedule.decode_domain
   have h16 : 2 ^ k ≤ 65536 := Nat.pow_le_pow_right (by decide) hk
   generalize hE : erasedLow f oc.val c.val stop.val (2 ^ k) = E at hlog ⊢
   have hmem : ∀ i, i ∈ E ↔ i < 2 ^ k ∧
@@ -329,11 +329,11 @@ theorem decode_low.spec (e : Work) (oc rc : Std.Usize) (er : Slice Std.U16)
     (hval : ∀ i ∈ receivedSet f oc.val (np2 oc.val) (np2 oc.val + rc.val),
       gw e i = novEval a (np2 oc.val) i)
     (hpad : ∀ t, oc.val ≤ t → t < np2 oc.val → novEval a (np2 oc.val) t = 0) :
-    rate.schedule.decode_low WInst RInst e oc rc er f cr ⦃ o => SameW e o ∧
+    formal.environment.model.schedule.decode_low WInst RInst e oc rc er f cr ⦃ o => SameW e o ∧
       (∀ i < oc.val, flag f i = false → gw o i = novEval a (np2 oc.val) i) ∧
       (cr = true → ∀ i, np2 oc.val ≤ i → i < np2 oc.val + rc.val → flag f i = false →
         gw o i = novEval a (np2 oc.val) i) ⦄ := by
-  unfold rate.schedule.decode_low
+  unfold formal.environment.model.schedule.decode_low
   have hle := le_np2 oc.val
   have h16 : 2 ^ k ≤ 65536 := Nat.pow_le_pow_right (by decide) hk
   step as ⟨c, hc⟩
@@ -389,9 +389,9 @@ theorem decode_low.spec (e : Work) (oc rc : Std.Usize) (er : Slice Std.U16)
 /-- Production's `low_decoder_work_count` is the transform size. -/
 theorem low_decoder_work_count.spec (oc rc c : Std.Usize) (hc : c.val = np2 oc.val)
     (hb : c.val + rc.val ≤ 65536) :
-    rate.schedule.low_decoder_work_count oc rc ⦃ size =>
+    formal.environment.model.schedule.low_decoder_work_count oc rc ⦃ size =>
       ∃ k, k ≤ 16 ∧ size.val = 2 ^ k ∧ c.val + rc.val ≤ size.val ⦄ := by
-  unfold rate.schedule.low_decoder_work_count
+  unfold formal.environment.model.schedule.low_decoder_work_count
   step with chunk_size.spec oc c hc (by omega) as ⟨r, hr⟩
   subst hr
   step as ⟨stop, hstop⟩
@@ -575,7 +575,7 @@ theorem erasures_low.spec (oc rc c size : Std.Usize) (f : formal.environment.mod
         locator_field.gx (sget r.deref i) =
           locProd (erasedLow f oc.val c.val (c.val + rc.val) (2 ^ k)) i ⦄ := by
   unfold formal.environment.harness.erasures_low
-  simp only [rate.schedule.DIRECT_EVALUATION_LIMIT]
+  simp only [formal.environment.model.schedule.DIRECT_EVALUATION_LIMIT]
   have h16 : 2 ^ k ≤ 65536 := Nat.pow_le_pow_right (by decide) hk
   step as ⟨stop, hstop⟩
   split

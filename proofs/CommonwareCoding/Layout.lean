@@ -5,7 +5,7 @@ public import CommonwareCoding.Basic
 /-! # The payload layout
 
 What `canonical_shard_len`, `codeword_fits`, `prepare_data`, the model's `split` and
-`extract_data` of `coding/src/reed_solomon/rules.rs` compute, as functions on lists, and that
+`extract_data` of `coding/src/reed_solomon/formal/environment/rules.rs` compute, as functions on lists, and that
 `extract_data` inverts the layout `prepare_data` writes. Checked; nothing here is trusted. -/
 
 set_option linter.unusedSimpArgs false
@@ -67,8 +67,8 @@ theorem canon_spec (len k : Nat) (hk : 0 < k) :
   · refine ⟨?_, by omega, by omega, le_refl _⟩
     rw [Nat.mul_add]; omega
 
-theorem max_data_eq : rules.MAX_DATA = ok (4294967295#usize) := by
-  unfold rules.MAX_DATA
+theorem max_data_eq : environment.rules.MAX_DATA = ok (4294967295#usize) := by
+  unfold environment.rules.MAX_DATA
   simp only [ok.injEq]
   apply UScalar.eq_of_val_eq
   simp [UScalar.cast_val_eq, core.num.U32.MAX]
@@ -76,8 +76,8 @@ theorem max_data_eq : rules.MAX_DATA = ok (4294967295#usize) := by
 
 /-- `Usize.max / 2` is `isize::MAX` on every platform width. -/
 theorem codeword_fits_spec (n w : Std.Usize) :
-    rules.codeword_fits n w ⦃ b => (b = true ↔ n.val * w.val ≤ Usize.max / 2) ⦄ := by
-  unfold rules.codeword_fits commonware_utils.MAX_ALLOCATION_BYTES
+    environment.rules.codeword_fits n w ⦃ b => (b = true ↔ n.val * w.val ≤ Usize.max / 2) ⦄ := by
+  unfold environment.rules.codeword_fits commonware_utils.MAX_ALLOCATION_BYTES
   split
   · simp_all
   · step*
@@ -96,9 +96,9 @@ theorem codeword_fits_spec (n w : Std.Usize) :
 /-- Below the saturation point, `canonical_shard_len` is `canon`. -/
 theorem canonical_shard_len_spec (len k : Std.Usize) (hk : 0 < k.val)
     (hl : len.val + 4 < Usize.max) :
-    rules.canonical_shard_len len k ⦃ r => r.val = canon len.val k.val ⦄ := by
-  unfold rules.canonical_shard_len
-  have hp : rules.PREFIX.val = 4 := by simp [rules.PREFIX]
+    environment.rules.canonical_shard_len len k ⦃ r => r.val = canon len.val k.val ⦄ := by
+  unfold environment.rules.canonical_shard_len
+  have hp : environment.rules.PREFIX.val = 4 := by simp [environment.rules.PREFIX]
   step*
   have : ¬ len > i := by scalar_tac
   simp only [this, ite_false]
@@ -209,9 +209,9 @@ theorem toBE_be4 (n : Nat) (h : n < 4294967296) :
 theorem prepare_data_spec (data : Slice Std.U8) (k w : Std.Usize)
     (room : 4 + data.length ≤ k.val * w.val) (fits : k.val * w.val ≤ Usize.max)
     (short : data.length ≤ 4294967295) :
-    rules.prepare_data SP data k w ⦃ v => v.val = layout data.val k.val w.val ⦄ := by
-  have hp : rules.PREFIX.val = 4 := by simp [rules.PREFIX]
-  unfold rules.prepare_data
+    environment.rules.prepare_data SP data k w ⦃ v => v.val = layout data.val k.val w.val ⦄ := by
+  have hp : environment.rules.PREFIX.val = 4 := by simp [environment.rules.PREFIX]
+  unfold environment.rules.prepare_data
   simp only [SP, Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining]
   step*
   · scalar_tac
@@ -254,7 +254,7 @@ theorem flat_cons (x : alloc.vec.Vec Std.U8) (l : List (alloc.vec.Vec Std.U8)) :
 theorem flat_append (a b : List (alloc.vec.Vec Std.U8)) : flat (a ++ b) = flat a ++ flat b := by
   simp [flat]
 
-abbrev splitLoop := formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.split_loop
+abbrev splitLoop := formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.split_loop
 
 @[step] theorem split_loop_spec (padded : alloc.vec.Vec Std.U8) (k w : Std.Usize)
     (shards : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (i : Std.Usize) (hi : i.val ≤ k.val)
@@ -263,7 +263,7 @@ abbrev splitLoop := formal.environment.model.Model.Insts.Commonware_codingReed_s
     splitLoop padded k w shards i ⦃ s =>
       s.length = k.val ∧ (∀ x ∈ s.val, x.length = w.val) ∧ flat s.val = padded.val ⦄ := by
   unfold splitLoop
-  unfold formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.split_loop
+  unfold formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.split_loop
   have hkw : (i.val + 1) * w.val ≤ k.val * w.val ∨ ¬ i.val < k.val := by
     by_cases h : i.val < k.val
     · left; exact Nat.mul_le_mul_right _ h
@@ -299,8 +299,8 @@ theorem split_spec {H C T P : Type _} (hi : commonware_cryptography.formal.envir
     (padded : alloc.vec.Vec Std.U8) (k w : Std.Usize) (len : padded.length = k.val * w.val) :
     (MB hi ci).split model padded k w ⦃ s =>
       s.length = k.val ∧ (∀ x ∈ s.val, x.length = w.val) ∧ flat s.val = padded.val ⦄ := by
-  simp only [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof,
-    formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.split]
+  simp only [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof,
+    formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.split]
   apply split_loop_spec padded k w _ 0#usize (by simp) len (by simp) (by simp) (by simp [flat])
 
 theorem flat_inj (a b : List (alloc.vec.Vec Std.U8)) (w : Nat) (hw : 0 < w)
@@ -336,8 +336,8 @@ theorem flat_inj (a b : List (alloc.vec.Vec Std.U8)) (w : Nat) (hw : 0 < w)
 
 /-! ## extract_data helpers -/
 @[step] theorem zero_from_loop_spec (shard : Slice Std.U8) (p : Std.Usize) :
-    rules.zero_from_loop shard p ⦃ b => (b = true ↔ ∀ x ∈ shard.val.drop p.val, x = 0#u8) ⦄ := by
-  unfold rules.zero_from_loop
+    environment.rules.zero_from_loop shard p ⦃ b => (b = true ↔ ∀ x ∈ shard.val.drop p.val, x = 0#u8) ⦄ := by
+  unfold environment.rules.zero_from_loop
   step*
   · rename_i hp hne
     have hp' : p.val < shard.val.length := by scalar_tac
@@ -358,9 +358,9 @@ decreasing_by scalar_decr_tac
 @[step] theorem widths_are_loop_spec {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest)
     (ci : formal.environment.model.Commitment C T P) (model : formal.environment.model.Model H C)
     (word : Slice (alloc.vec.Vec Std.U8)) (k w i : Std.Usize) (hk : k.val ≤ word.length) :
-    rules.widths_are_loop (MB hi ci) model word k w i ⦃ b =>
+    environment.rules.widths_are_loop (MB hi ci) model word k w i ⦃ b =>
       (b = true ↔ ∀ j (hj : j < word.length), i.val ≤ j → j < k.val → (word.val[j]'hj).length = w.val) ⦄ := by
-  unfold rules.widths_are_loop
+  unfold environment.rules.widths_are_loop
   step*
   · rename_i hik hne
     simp only [bne_iff_ne, ne_eq] at hne
@@ -451,7 +451,7 @@ theorem zero_step {α : Type _} (A s : List α) (E w : Nat) (hs : s.length = w) 
     (ci : formal.environment.model.Commitment C T P) (model : formal.environment.model.Model H C)
     (word : Slice (alloc.vec.Vec Std.U8)) (k : Nat) (w p : Std.Usize) (hk : k ≤ word.length)
     (hw : ∀ x ∈ word.val.take k, x.length = w.val) (hp : p.val < k * w.val) :
-    rules.byte_at (MB hi ci) model word w p ⦃ b => (flat (word.val.take k))[p.val]? = some b ⦄ := by
+    environment.rules.byte_at (MB hi ci) model word w p ⦃ b => (flat (word.val.take k))[p.val]? = some b ⦄ := by
   have hw0 : 0 < w.val := by
     rcases Nat.eq_zero_or_pos w.val with h | h
     · simp [h] at hp
@@ -462,7 +462,7 @@ theorem zero_step {α : Type _} (A s : List α) (E w : Nat) (hs : s.length = w) 
     rw [List.mem_iff_getElem]
     exact ⟨p.val / w.val, by omega, by simp⟩
   have hwt := hw _ hmem
-  unfold rules.byte_at
+  unfold environment.rules.byte_at
   step*
   · simp only [s_post, Slice.length, basic.deref_val, t_post, i_post, i1_post]
     simp only [alloc.vec.Vec.length] at hwt
@@ -501,14 +501,14 @@ def copied (F : List Std.U8) (E : Nat) (o : Option (alloc.vec.Vec Std.U8)) : Pro
     (hE4 : 4 ≤ E.val) (hEk : E.val ≤ k.val * w.val) (hkw : k.val * w.val ≤ Usize.max)
     (hik : i.val ≤ k.val) (hd : data.val = ((flat (word.val.take i.val)).take E.val).drop 4)
     (hz : ∀ x ∈ (flat (word.val.take i.val)).drop E.val, x = 0#u8) :
-    rules.copy_payload_loop (MB hi ci) model word k w E data i ⦃ o =>
+    environment.rules.copy_payload_loop (MB hi ci) model word k w E data i ⦃ o =>
       copied (flat (word.val.take k.val)) E.val o ⦄ := by
-  have hp : rules.PREFIX.val = 4 := by simp [rules.PREFIX]
+  have hp : environment.rules.PREFIX.val = 4 := by simp [environment.rules.PREFIX]
   have hiw : i.val * w.val ≤ k.val * w.val := Nat.mul_le_mul_right _ hik
-  unfold rules.copy_payload_loop
+  unfold environment.rules.copy_payload_loop
   step*
   rw [← clamp, ← clamp]
-  simp only [rules.zero_from]
+  simp only [environment.rules.zero_from]
   have hlk : k.val ≤ word.val.length := hk
   have hwi : ∀ x ∈ word.val.take i.val, x.length = w.val := by
     intro x hx
@@ -650,15 +650,15 @@ theorem extract_data_spec {H C T P : Type _} (hi : commonware_cryptography.forma
     (ci : formal.environment.model.Commitment C T P) (model : formal.environment.model.Model H C)
     (word : Slice (alloc.vec.Vec Std.U8)) (k w : Std.Usize) (hk0 : 0 < k.val)
     (hk : k.val ≤ word.length) (fits : k.val * w.val < Usize.max) :
-    rules.extract_data (MB hi ci) model word k w ⦃ r =>
+    environment.rules.extract_data (MB hi ci) model word k w ⦃ r =>
       (r = .Err .Inconsistent ∨ ∃ d, r = .Ok d) ∧
       ∀ d : alloc.vec.Vec Std.U8, r = .Ok d ↔
         ((∀ x ∈ word.val, x.length = w.val) ∧ d.length ≤ 4294967295 ∧
           canon d.length k.val = w.val ∧ 4 + d.length ≤ k.val * w.val ∧
           flat (word.val.take k.val) = layout d.val k.val w.val) ⦄ := by
-  have hp : rules.PREFIX.val = 4 := by simp [rules.PREFIX]
-  unfold rules.extract_data
-  simp only [rules.widths_are, rules.copy_payload]
+  have hp : environment.rules.PREFIX.val = 4 := by simp [environment.rules.PREFIX]
+  unfold environment.rules.extract_data
+  simp only [environment.rules.widths_are, environment.rules.copy_payload]
   have hlk : k.val ≤ word.val.length := hk
   have hWiff : (∀ (j : ℕ) (hj : j < word.length), 0 ≤ j → j < word.len.val →
       (word.val[j]'hj).length = w.val) ↔ ∀ x ∈ word.val, x.length = w.val := by

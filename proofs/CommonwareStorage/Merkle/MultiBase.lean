@@ -5,7 +5,7 @@ public import CommonwareStorage.Merkle.RangeClaim
 /-! # The helpers of multi-proof verification
 
 Pure models of the binary searches, the ascending check and the witness lookup of
-`storage/src/merkle/proof/multi.rs`, and the comparison of digests by bytes. Checked; nothing
+`storage/src/merkle/formal/environment/proof/multi.rs`, and the comparison of digests by bytes. Checked; nothing
 here is trusted.
 -/
 

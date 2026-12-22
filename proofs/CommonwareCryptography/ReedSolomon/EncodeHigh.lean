@@ -5,7 +5,7 @@ public import CommonwareCryptography.ReedSolomon.Fwht
 
 /-! # The high-rate encoder
 
-Production's `encode_high` (`rate/schedule.rs`), run on shards of one field element each
+The model's `encode_high` (`formal/environment/model/schedule.rs`), run on shards of one field element each
 (`formal/environment/model/rate.rs`), leaves the values of the codeword polynomial of the originals at the
 recovery points: `encode_high.spec`. The claims `encode_high_evaluates_codeword_polynomial`
 and `encode_high_is_linear` follow. The specifications of the work buffer's operations are
@@ -32,7 +32,7 @@ abbrev Work := formal.environment.model.rate.ElementWork
 
 /-- The operations of the rate schedules on the element model. -/
 abbrev WInst :=
-  formal.environment.model.rate.ElementWork.Insts.Commonware_cryptographyReed_solomonRateScheduleWork
+  formal.environment.model.rate.ElementWork.Insts.Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork
 
 /-- Shard `i` of a work buffer, as a number. -/
 def wv (wk : Work) (i : Nat) : Nat := (wk.elements.data.val[i]!).val
@@ -66,18 +66,18 @@ theorem WSame.tabs {a b : Work} (h : WSame a b) (ht : Tabs a) : Tabs b := by
 
 theorem shard_count.spec (wk : Work) :
     WInst.shard_count wk ⦃ r => r.val = wk.elements.data.val.length ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.shard_count
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.shard_count
     wk ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.shard_count
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.shard_count
   simp
 
 theorem zero.spec (wk : Work) (start stop : Std.Usize) (hle : start.val ≤ stop.val)
     (hstop : stop.val ≤ wk.elements.data.val.length) :
     WInst.zero wk start stop ⦃ r => WSame wk r ∧
       ∀ k, wg r k = if start.val ≤ k ∧ k < stop.val then 0 else wg wk k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.zero
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.zero
     wk start stop ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.zero
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.zero
   step with vec_index_mut_range.spec wk.elements.data { start := start, «end» := stop }
     (by scalar_tac) (by scalar_tac) as ⟨s, back, hsl, hback⟩
   step with core.slice.Slice.fill.spec core.clone.CloneU16 s 0#u16 (by simp) as ⟨s1, hl1, hv1⟩
@@ -88,9 +88,9 @@ theorem zero.spec (wk : Work) (start stop : Std.Usize) (hle : start.val ≤ stop
 theorem clear.spec (wk : Work) (i : Std.Usize) (hi : i.val < wk.elements.data.val.length) :
     WInst.clear wk i ⦃ r => WSame wk r ∧ wg r i.val = 0 ∧
       ∀ k, k ≠ i.val → wg r k = wg wk k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.clear
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.clear
     wk i ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.clear
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.clear
   step as ⟨i1, back, hi1, hback⟩
   subst hback
   refine ⟨⟨⟨by simp, rfl, rfl⟩, rfl⟩, ?_, ?_⟩
@@ -105,9 +105,9 @@ theorem mul.wspec (wk : Work) (i : Std.Usize) (l : Std.U16) (ht : Tabs wk)
     (hi : i.val < wk.elements.data.val.length) :
     WInst.mul wk i l ⦃ r => WSame wk r ∧ wv r i.val = fmul (wv wk i.val) l.val ∧
       ∀ k, k ≠ i.val → wg r k = wg wk k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.mul
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.mul
     wk i l ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.mul
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.mul
   step as ⟨value, hvalue⟩
   step with mul.spec value l wk.elements.exp wk.elements.log ht.1 as ⟨p, hp⟩
   step as ⟨i1, back, hi1, hback⟩
@@ -126,9 +126,9 @@ theorem xor_within.wspec (wk : Work) (x y count : Std.Usize)
     WInst.xor_within wk x y count ⦃ r => WSame wk r ∧
       (∀ j < count.val, wg r (x.val + j) = wg wk (x.val + j) + wg wk (y.val + j)) ∧
       ∀ k, (k < x.val ∨ x.val + count.val ≤ k) → wg r k = wg wk k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.xor_within
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.xor_within
     wk x y count ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.xor_within
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.xor_within
   step with derivative.xor_within.spec wk.elements x y count hxy hy as ⟨e, hf, hv⟩
   refine ⟨⟨⟨hf.2.2, hf.1, hf.2.1⟩, rfl⟩, ?_, ?_⟩
   · intro j hj
@@ -148,9 +148,9 @@ theorem fft.wspec (wk : Work) (pos size trunc delta : Std.Usize) (k : Nat) (ht :
       (∀ i, (i < pos.val ∨ pos.val + size.val ≤ i) → wg r i = wg wk i) ∧
       ∀ t < trunc.val, wg r (pos.val + t) =
         novEval (fun j => wg wk (pos.val + j)) size.val (delta.val + t) ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.fft
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.fft
     wk pos size trunc delta ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.fft
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.fft
   step with fft.spec wk.elements wk.skew pos size trunc delta k ht.1 ht.2 hk hsize htr hlen hdel
     hbound as ⟨e, hs, hf, hv⟩
   exact ⟨⟨hs, rfl⟩, hf, hv⟩
@@ -164,9 +164,9 @@ theorem ifft.wspec (wk : Work) (pos size trunc delta : Std.Usize) (k : Nat) (ht 
       (∀ i, (i < pos.val ∨ pos.val + size.val ≤ i) → wg r i = wg wk i) ∧
       ∀ t < size.val, novEval (fun j => wg r (pos.val + j)) size.val (delta.val + t) =
         wg wk (pos.val + t) ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.ifft
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.ifft
     wk pos size trunc delta ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.ifft
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.ifft
   step with ifft.spec wk.elements wk.skew pos size trunc delta k ht.1 ht.2 hk hsize htr hlen hdel
     hbound hz as ⟨e, hs, hf, hv⟩
   exact ⟨⟨hs, rfl⟩, hf, hv⟩
@@ -175,9 +175,9 @@ theorem formal_derivative.wspec (wk : Work) (hn : wk.elements.data.val.length �
     WInst.formal_derivative wk ⦃ r => WSame wk r ∧
       ∀ k < wk.elements.data.val.length,
         wg r k = wg wk k + derivCoeff (wg wk) wk.elements.data.val.length k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.formal_derivative
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.formal_derivative
     wk ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.formal_derivative
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.formal_derivative
   step with derivative.formal_derivative.spec wk.elements hn as ⟨e, h1, h2, h3, h4⟩
   exact ⟨⟨⟨h3, h1, h2⟩, rfl⟩, h4⟩
 
@@ -185,9 +185,9 @@ theorem formal_derivative.wspec (wk : Work) (hn : wk.elements.data.val.length �
 
 theorem next_power_of_two_loop.spec (n power : Std.Usize) (j : Nat) (hn : n.val ≤ 65536)
     (hp : power.val = 2 ^ j) (hinv : j = 0 ∨ 2 ^ (j - 1) < n.val) :
-    rate.schedule.next_power_of_two_loop n power ⦃ r => ∃ k, r.val = 2 ^ k ∧ n.val ≤ r.val ∧
+    formal.environment.model.schedule.next_power_of_two_loop n power ⦃ r => ∃ k, r.val = 2 ^ k ∧ n.val ≤ r.val ∧
       (k = 0 ∨ 2 ^ (k - 1) < n.val) ⦄ := by
-  unfold rate.schedule.next_power_of_two_loop
+  unfold formal.environment.model.schedule.next_power_of_two_loop
   have hnb := numBits_ge
   split
   · have hlt : power.val < n.val := by scalar_tac
@@ -219,7 +219,7 @@ theorem pow_two_unique (a b n : Nat) (ha : n ≤ 2 ^ a) (ha' : a = 0 ∨ 2 ^ (a 
 /-- Production's `next_power_of_two` returns the power of two that is `n` rounded up. -/
 theorem next_power_of_two.spec (n : Std.Usize) (mu : Nat) (hn : n.val ≤ 2 ^ mu)
     (hmu : mu = 0 ∨ 2 ^ (mu - 1) < n.val) (h16 : mu ≤ 16) :
-    rate.schedule.next_power_of_two n ⦃ r => r.val = 2 ^ mu ⦄ := by
+    formal.environment.model.schedule.next_power_of_two n ⦃ r => r.val = 2 ^ mu ⦄ := by
   have h65 : 2 ^ mu ≤ 65536 := Nat.pow_le_pow_right (by decide) h16
   step with next_power_of_two_loop.spec n 1#usize 0 (by omega) rfl (Or.inl rfl)
     as ⟨r, k, hk, h1, h2⟩
@@ -250,9 +250,9 @@ theorem clog_round (n : Nat) (hn : n ≤ 65536) :
 
 /-- Production's `high_supports` accepts counts with a chunk size. -/
 theorem high_supports.spec (O R : Std.Usize) :
-    rate.schedule.high_supports O R ⦃ b => b = true →
+    formal.environment.model.schedule.high_supports O R ⦃ b => b = true →
       ∃ mu, ∃ c : Std.Usize, Chunk O.val R.val c.val mu ⦄ := by
-  unfold rate.schedule.high_supports
+  unfold formal.environment.model.schedule.high_supports
   simp only [engine.GF_ORDER]
   split
   · split
@@ -277,7 +277,7 @@ theorem high_supports.spec (O R : Std.Usize) :
 
 /-- The chunk size of supported counts. -/
 theorem chunk_size.spec (O R c : Std.Usize) (mu : Nat) (h : Chunk O.val R.val c.val mu) :
-    rate.schedule.next_power_of_two R ⦃ r => r = c ⦄ := by
+    formal.environment.model.schedule.next_power_of_two R ⦃ r => r = c ⦄ := by
   have h16 := Chunk.mu_le h
   obtain ⟨_, _, h3, h4, h5, _⟩ := h
   step with next_power_of_two.spec R mu (by omega) h5 h16 as ⟨r, hr⟩
@@ -289,8 +289,8 @@ def Size (O c n kk : Nat) : Prop := n = 2 ^ kk ∧ c + O ≤ n ∧ n / 2 < c + O
 /-- Production's `high_decoder_work_count` is the number of decoding points. -/
 theorem high_decoder_work_count.spec (O R c : Std.Usize) (mu : Nat)
     (h : Chunk O.val R.val c.val mu) :
-    rate.schedule.high_decoder_work_count O R ⦃ n => ∃ kk, Size O.val c.val n.val kk ⦄ := by
-  unfold rate.schedule.high_decoder_work_count
+    formal.environment.model.schedule.high_decoder_work_count O R ⦃ n => ∃ kk, Size O.val c.val n.val kk ⦄ := by
+  unfold formal.environment.model.schedule.high_decoder_work_count
   step with chunk_size.spec O R c mu h as ⟨r, hr⟩
   subst hr
   have h6 := h.2.2.2.2.2
@@ -336,9 +336,9 @@ theorem Size.chunks {O R c mu n kk : Nat} (hc : Chunk O R c mu) (hs : Size O c n
 
 theorem next_multiple_of.spec (O c : Std.Usize) (hc : 0 < c.val) (hO : O.val < 65536)
     (hc' : c.val ≤ 65536) :
-    rate.schedule.next_multiple_of O c ⦃ r => ∃ P, r.val = P * c.val ∧
+    formal.environment.model.schedule.next_multiple_of O c ⦃ r => ∃ P, r.val = P * c.val ∧
       O.val ≤ P * c.val ∧ P * c.val < O.val + c.val ⦄ := by
-  unfold rate.schedule.next_multiple_of
+  unfold formal.environment.model.schedule.next_multiple_of
   step as ⟨l, hl⟩
   have hdm := Nat.div_add_mod O.val c.val
   have hml := Nat.mod_lt O.val hc
@@ -360,9 +360,9 @@ theorem next_multiple_of.spec (O c : Std.Usize) (hc : 0 < c.val) (hO : O.val < 6
 /-- Production's `high_encoder_work_count` is a number of whole chunks. -/
 theorem high_encoder_work_count.spec (O R c : Std.Usize) (mu : Nat)
     (h : Chunk O.val R.val c.val mu) :
-    rate.schedule.high_encoder_work_count O R ⦃ r => ∃ P, r.val = P * c.val ∧
+    formal.environment.model.schedule.high_encoder_work_count O R ⦃ r => ∃ P, r.val = P * c.val ∧
       O.val ≤ P * c.val ∧ P * c.val < O.val + c.val ⦄ := by
-  unfold rate.schedule.high_encoder_work_count
+  unfold formal.environment.model.schedule.high_encoder_work_count
   step with chunk_size.spec O R c mu h as ⟨r, hr⟩
   subst hr
   obtain ⟨_, _, h3, _, _, h6⟩ := h
@@ -418,10 +418,10 @@ theorem full_chunks_loop.spec (wk e : Work) (O cs start : Std.Usize) (mu kappa P
       novEval (D q) (2 ^ mu) (q * 2 ^ mu + t) = Polynomial.eval (w (q * 2 ^ mu + t)) f)
     (hstart : start.val = p * 2 ^ mu) (hp : 1 ≤ p) (hpO : p * 2 ^ mu ≤ O.val)
     (hinv : Inv wk D mu p e) :
-    rate.schedule.encode_high_full_chunks_loop WInst e O cs start ⦃ res =>
+    formal.environment.model.schedule.encode_high_full_chunks_loop WInst e O cs start ⦃ res =>
       ∃ p', res.1.val = p' * 2 ^ mu ∧ p' * 2 ^ mu ≤ O.val ∧ O.val < p' * 2 ^ mu + 2 ^ mu ∧
         Inv wk D mu p' res.2 ⦄ := by
-  unfold rate.schedule.encode_high_full_chunks_loop
+  unfold formal.environment.model.schedule.encode_high_full_chunks_loop
   have hM : 0 < 2 ^ mu := Nat.two_pow_pos mu
   have hN : 2 ^ kappa * 2 ^ mu ≤ 65536 := by
     have : 2 ^ (kappa + mu) ≤ 2 ^ 16 := Nat.pow_le_pow_right (by decide) (by omega)
@@ -494,7 +494,7 @@ theorem encode_high.spec (wk : Work) (O R : Std.Usize) (mu kappa P : Nat) (f : P
     (hlen : wk.elements.data.val.length = P * 2 ^ mu) (hP1 : O.val ≤ P * 2 ^ mu)
     (hP2 : P * 2 ^ mu < O.val + 2 ^ mu) (hN : 2 ^ mu + O.val ≤ 2 ^ kappa * 2 ^ mu)
     (hf : IsCodeword f (wg wk) (2 ^ mu) O.val (2 ^ kappa * 2 ^ mu)) :
-    rate.schedule.encode_high WInst wk O R ⦃ r => WSame wk r ∧
+    formal.environment.model.schedule.encode_high WInst wk O R ⦃ r => WSame wk r ∧
       ∀ i < R.val, wg r i = Polynomial.eval (w i) f ⦄ := by
   obtain ⟨hO, hR, -, hR1, hR2, hO2⟩ := hc
   have hM : 0 < 2 ^ mu := Nat.two_pow_pos mu
@@ -514,7 +514,7 @@ theorem encode_high.spec (wk : Work) (O R : Std.Usize) (mu kappa P : Nat) (f : P
   rw [Nat.one_mul] at hPM
   obtain ⟨D, hD, hfin⟩ := encode_math mu kappa P hmk hPQ f hf.1
     (fun x h1 h2 => hf.2.2 x (by omega) h2)
-  unfold rate.schedule.encode_high
+  unfold formal.environment.model.schedule.encode_high
   step with next_power_of_two.spec R mu hR1 hR2 (by omega) as ⟨cs, hcs⟩
   obtain ⟨fc, hfce, hfcv⟩ : ∃ fc : Std.Usize,
       (if O < cs then RustM.ok O else RustM.ok cs : RustM Std.Usize) = RustM.ok fc ∧

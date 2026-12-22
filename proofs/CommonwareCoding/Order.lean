@@ -99,8 +99,8 @@ theorem reencode_loop1_congr (k m : Std.Usize) (L L' : Slice CS) (sl sl' : Slice
     (hok' : ∀ j (hj : j < sl'.length) p, sl'.val[j] = some p → p.val < L'.length)
     (hrec : recs.length = m.val) (horig : word.val.length = k.val)
     (hsv : sv L.val sl.val = sv L'.val sl'.val) :
-    rules.reencode_loop1 (MB hi ci) model k m L sl word recs 0#usize =
-      rules.reencode_loop1 (MB hi ci) model k m L' sl' word recs 0#usize := by
+    environment.rules.reencode_loop1 (MB hi ci) model k m L sl word recs 0#usize =
+      environment.rules.reencode_loop1 (MB hi ci) model k m L' sl' word recs 0#usize := by
   have h1 := reencode_loop1_spec hi ci model k m L sl word recs 0#usize hkm hn hok hrec (by simp)
     word.val horig (by simp) (by intro t ht; simp at ht)
   have h2 := reencode_loop1_spec hi ci model k m L' sl' word recs 0#usize hkm' hn hok' hrec (by simp)
@@ -137,14 +137,14 @@ theorem reencode_congr (k m : Std.Usize) (L L' : Slice CS) (sl sl' : Slice (Opti
     (hok : ∀ j (hj : j < sl.length) p, sl.val[j] = some p → p.val < L.length)
     (hok' : ∀ j (hj : j < sl'.length) p, sl'.val[j] = some p → p.val < L'.length)
     (hpl : provided.length = k.val) (hsv : sv L.val sl.val = sv L'.val sl'.val) :
-    rules.reencode (MB hi ci) model k m L sl provided =
-      rules.reencode (MB hi ci) model k m L' sl' provided := by
-  unfold rules.reencode
+    environment.rules.reencode (MB hi ci) model k m L sl provided =
+      environment.rules.reencode (MB hi ci) model k m L' sl' provided := by
+  unfold environment.rules.reencode
   obtain ⟨word, hw, hwv⟩ := exists_of_spec (reencode_loop0_spec hi ci k provided
     (alloc.vec.Vec.new _) 0#usize (by simp [hpl]) (by simp) (by simp))
   obtain ⟨r, hr, -⟩ := exists_of_spec (encode_spec hi ci model k m (alloc.vec.Vec.deref word)
     (by scalar_tac))
-  simp only [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof] at hr
+  simp only [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof] at hr
   simp only [hw, hr, bind_tc_ok, bind_ok]
   cases r with
   | Err e => simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok, bind_ok]
@@ -165,9 +165,9 @@ theorem reconstruct_congr (k m : Std.Usize) (L L' : Slice CS) (sl sl' : Slice (O
     (hok : ∀ j (hj : j < sl.length) p, sl.val[j] = some p → p.val < L.length)
     (hok' : ∀ j (hj : j < sl'.length) p, sl'.val[j] = some p → p.val < L'.length)
     (hpl : provided.length < k.val) (hsv : sv L.val sl.val = sv L'.val sl'.val) :
-    rules.reconstruct (MB hi ci) model k m L sl provided =
-      rules.reconstruct (MB hi ci) model k m L' sl' provided := by
-  unfold rules.reconstruct
+    environment.rules.reconstruct (MB hi ci) model k m L sl provided =
+      environment.rules.reconstruct (MB hi ci) model k m L' sl' provided := by
+  unfold environment.rules.reconstruct
   have hsub : (k - Slice.len provided) ⦃ z => z.val = k.val - provided.length ⦄ := by
     step*
   obtain ⟨keep, hkeep, -⟩ := exists_of_spec hsub
@@ -224,10 +224,10 @@ include hf hbd hrt in
 /-- Decode returns, and fails unless its shards pass `collect`. -/
 theorem decode_tot (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val < total.val)
     (root : Digest) (chunks : Slice CS) :
-    rules.decode (MB hi ci) model total min root chunks ⦃ r =>
+    environment.rules.decode (MB hi ci) model total min root chunks ⦃ r =>
       ¬ G root total.val chunks.val → ∃ e, r = .Err e ⦄ := by
-  unfold rules.decode
-  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
+  unfold environment.rules.decode
+  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
     max_data_eq]
   step*
   have hr : r = .Ok val := by
@@ -348,8 +348,8 @@ theorem decode_tot (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val < tota
 /-- Past `collect`, decode reads the shards only through `sv`, which a permutation keeps. -/
 theorem decode_eq (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val < total.val)
     (root : Digest) (L L' : Slice CS) (hp : L.val.Perm L'.val) (hG : G root total.val L.val) :
-    rules.decode (MB hi ci) model total min root L =
-      rules.decode (MB hi ci) model total min root L' := by
+    environment.rules.decode (MB hi ci) model total min root L =
+      environment.rules.decode (MB hi ci) model total min root L' := by
   obtain ⟨c0, hc0, hfine, hnd⟩ := hG
   have hne : 0 < L.val.length := by
     cases hL : L.val with
@@ -361,15 +361,15 @@ theorem decode_eq (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val < total
   obtain ⟨m, hm, hmv⟩ := exists_of_spec hsub
   have hgt : total > min := by scalar_tac
   have hpos : min > 0#u16 := by scalar_tac
-  unfold rules.decode
-  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
+  unfold environment.rules.decode
+  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
     max_data_eq, massert, hgt, hpos, hm, ite_true, lift, bind_tc_ok, bind_ok]
   have he : ∀ X : Slice CS, 0 < X.val.length → core.slice.Slice.is_empty X = ok false := by
     intro X hX
     simp [core.slice.Slice.is_empty]
     exact List.ne_nil_of_length_pos hX
   have hby : ∀ x : Shard,
-      formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.bytes
+      formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.bytes
         hi ci model x = ok (alloc.vec.Vec.deref x) := fun x => eq_of_spec (basic.bytes_spec hi ci model x)
   have hm0 : L.val[0] ∈ L.val := List.getElem_mem _
   have hm0' : L'.val[0] ∈ L.val := hp.mem_iff.2 (List.getElem_mem _)

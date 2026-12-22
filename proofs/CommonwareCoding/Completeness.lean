@@ -26,7 +26,7 @@ variable {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Has
   (hvf : ∀ p i d r, ci.verify model.commitment p i d r = ok (vf p i d r))
 
 include hf hlv hvf in
-theorem opens_eq (total : Std.U16) (root : Digest) (chunk : rules.Chunk Shard P) :
+theorem opens_eq (total : Std.U16) (root : Digest) (chunk : environment.rules.Chunk Shard P) :
     formal.claims.terms.opens hi ci model total root chunk =
       ok (decide (lv chunk.proof = UScalar.cast .U32 total ∧
         vf chunk.proof (UScalar.cast .U32 chunk.index) (f (alloc.vec.Vec.deref chunk.shard)) root
@@ -37,7 +37,7 @@ theorem opens_eq (total : Std.U16) (root : Digest) (chunk : rules.Chunk Shard P)
 
 include hf hlv hvf in
 theorem checks_at_true (total : Std.U16) (root : Digest) (i : Std.Usize)
-    (chunk : rules.Chunk Shard P) (sl : Nat) (hsl0 : 0 < sl) (hsl2 : sl % 2 = 0)
+    (chunk : environment.rules.Chunk Shard P) (sl : Nat) (hsl0 : 0 < sl) (hsl2 : sl % 2 = 0)
     (hci : chunk.index.val = i.val) (hcs : chunk.shard.length = sl) (hit : i.val < total.val) :
     formal.claims.terms.checks_at hi ci model total root i chunk ⦃ r => r = true ⦄ := by
   unfold formal.claims.terms.checks_at
@@ -50,7 +50,7 @@ theorem checks_at_true (total : Std.U16) (root : Digest) (i : Std.Usize)
     have hi3 : i2.val = i.val := by rw [i2_post]; scalar_tac
     have hidx : chunk.index = i2 := by apply UScalar.eq_of_val_eq; rw [hi3, hci]
     have hcp : checkP f lv vf total root i2 chunk.shard chunk.index chunk.proof =
-        .Ok (rules.Checked.mk root chunk.shard i2 (f (alloc.vec.Vec.deref chunk.shard))) := by
+        .Ok (environment.rules.Checked.mk root chunk.shard i2 (f (alloc.vec.Vec.deref chunk.shard))) := by
       unfold checkP
       have c1 : ¬ total.val ≤ i2.val := by rw [hi3]; omega
       have c2 : ¬ (chunk.shard.length = 0 ∨ chunk.shard.length % 2 = 1) := by rw [hcs]; omega
@@ -68,7 +68,7 @@ theorem checks_at_true (total : Std.U16) (root : Digest) (i : Std.Usize)
 
 include hf hlv hvf in
 theorem each_checks_loop_true (total : Std.U16) (root : Digest)
-    (chunks : Slice (rules.Chunk Shard P)) (sl : Nat) (hsl0 : 0 < sl) (hsl2 : sl % 2 = 0)
+    (chunks : Slice (environment.rules.Chunk Shard P)) (sl : Nat) (hsl0 : 0 < sl) (hsl2 : sl % 2 = 0)
     (hcl : chunks.length = total.val)
     (hcj : ∀ j (hj : j < chunks.length), (chunks.val[j]).index.val = j ∧
       (chunks.val[j]).shard.length = sl)

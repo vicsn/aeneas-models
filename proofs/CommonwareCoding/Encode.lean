@@ -21,8 +21,8 @@ theorem encode_loop0_spec {H C T P : Type _} (hi : commonware_cryptography.forma
     (j : Std.Usize) (orig : List Shard) (hrec : recs.length = m.val) (hjm : j.val ≤ m.val)
     (hroom : orig.length + m.val < Usize.max)
     (hs : shards.val = orig ++ recs.val.take j.val) :
-    rules.encode_loop0 (MB hi ci) m shards recs j ⦃ r => r.val = orig ++ recs.val ⦄ := by
-  unfold rules.encode_loop0
+    environment.rules.encode_loop0 (MB hi ci) m shards recs j ⦃ r => r.val = orig ++ recs.val ⦄ := by
+  unfold environment.rules.encode_loop0
   have hsl : shards.length = orig.length + j.val := by
     simp only [alloc.vec.Vec.length]; rw [hs]; simp [alloc.vec.Vec.length] at hrec; simp; omega
   step*
@@ -39,18 +39,18 @@ theorem encode_loop1_spec {H C T P : Type _} (hi : commonware_cryptography.forma
     (ci : formal.environment.model.Commitment C T P) (model : formal.environment.model.Model H C)
     (pv : T → Std.U32 → Option P) (hpv : ∀ t i, ci.prove model.commitment t i = ok (pv t i))
     (n : Std.Usize) (shards : alloc.vec.Vec Shard) (tree : T) (root : Digest)
-    (chunks : alloc.vec.Vec (rules.Chunk Shard P)) (i : Std.Usize)
+    (chunks : alloc.vec.Vec (environment.rules.Chunk Shard P)) (i : Std.Usize)
     (hn : n.val ≤ 65535) (hsl : shards.length = n.val) (hin : i.val ≤ n.val)
     (hc : chunks.length = i.val ∧ ∀ j (hj : j < chunks.length), (chunks.val[j]).index.val = j ∧
       shards.val[j]? = some (chunks.val[j]).shard ∧
       ∀ x : Std.U32, x.val = j → pv tree x = some (chunks.val[j]).proof) :
-    rules.encode_loop1 (MB hi ci) model n shards tree root chunks i ⦃ r => match r with
+    environment.rules.encode_loop1 (MB hi ci) model n shards tree root chunks i ⦃ r => match r with
       | .Ok p => p.1 = root ∧ p.2.length = n.val ∧ ∀ j (hj : j < p.2.length),
           (p.2.val[j]).index.val = j ∧ shards.val[j]? = some (p.2.val[j]).shard ∧
           ∀ x : Std.U32, x.val = j → pv tree x = some (p.2.val[j]).proof
       | .Err e => e = .InvalidProof ∧ ∃ j < n.val, ∀ x : Std.U32, x.val = j → pv tree x = none ⦄ := by
-  unfold rules.encode_loop1
-  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.prove, hpv]
+  unfold environment.rules.encode_loop1
+  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.prove, hpv]
   obtain ⟨hcl, hc⟩ := hc
   have hcl' : chunks.val.length = i.val := hcl
   step*
@@ -82,8 +82,8 @@ termination_by n.val - i.val
 decreasing_by all_goals scalar_tac
 
 theorem canonical_total (len k : Std.Usize) (hk : 0 < k.val) :
-    rules.canonical_shard_len len k ⦃ r => Usize.max ≤ len.val + 4 → Usize.max < r.val * k.val + k.val ⦄ := by
-  unfold rules.canonical_shard_len
+    environment.rules.canonical_shard_len len k ⦃ r => Usize.max ≤ len.val + 4 → Usize.max < r.val * k.val + k.val ⦄ := by
+  unfold environment.rules.canonical_shard_len
   step*
   have tail : ∀ prefixed : Std.Usize, (do
       let shard_len ← prefixed / k
@@ -115,7 +115,7 @@ theorem canonical_total (len k : Std.Usize) (hk : 0 < k.val) :
             have := Nat.mul_le_mul_left shard_len.val (show 2 ≤ k.val by omega); omega
           scalar_tac
     · step*
-  have hP : rules.PREFIX.val = 4 := by unfold rules.PREFIX; rfl
+  have hP : environment.rules.PREFIX.val = 4 := by unfold environment.rules.PREFIX; rfl
   by_cases hl : len > i
   · simp only [hl, ite_true]
     apply WP.spec_bind (Pₘ := fun x => x = core.num.Usize.MAX) (by simp)
@@ -142,7 +142,7 @@ variable {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Has
 
 /-- What a successful encode returns for `data`. -/
 def EncOk (total min : Std.U16) (data : List Std.U8) (root : Digest)
-    (chunks : List (rules.Chunk Shard P)) : Prop :=
+    (chunks : List (environment.rules.Chunk Shard P)) : Prop :=
   ∃ w ∈ table model, WF w total.val ∧ Encodes w min.val (canon data.length min.val) data ∧
     canon data.length min.val ≤ 4294967295 ∧ total.val * canon data.length min.val ≤ Usize.max / 2 ∧
     chunks.length = total.val ∧
@@ -153,7 +153,7 @@ def EncOk (total min : Std.U16) (data : List Std.U8) (root : Digest)
 include hf hbd hrt hpv in
 theorem encode_main (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val < total.val)
     (data : Slice Std.U8) :
-    rules.encode (MB hi ci) SP model total min data ⦃ r =>
+    environment.rules.encode (MB hi ci) SP model total min data ⦃ r =>
       (∀ root chunks, r = .Ok (root, chunks) →
         EncOk model f bd rt pv total min data.val root chunks.val) ∧
       (∀ e, r = .Err e → e = .InvalidProof ∨ 4294967295 < data.length ∨
@@ -164,8 +164,8 @@ theorem encode_main (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val < tot
           (∀ w, Encodes w min.val (canon data.length min.val) data.val →
             w.take min.val = w0.take min.val) ∧
           ¬ ∀ x ∈ w0, x.length = canon data.length min.val) ⦄ := by
-  unfold rules.encode
-  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
+  unfold environment.rules.encode
+  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
     max_data_eq, SP, Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining]
   step*
   have hnv : n.val = total.val := by rw [n_post]; scalar_tac
@@ -231,7 +231,7 @@ theorem encode_main (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val < tot
       intro shards1 hs1
       have hs1w : shards1.val = w0 := by
         rw [hs1, ← List.take_append_drop k.val w0, htake0, hrec0]; simp
-      simp only [rules.widths_are]
+      simp only [environment.rules.widths_are]
       apply WP.spec_bind (widths_are_loop_spec hi ci model (alloc.vec.Vec.deref shards1) n sl 0#usize
         (by simp only [basic.deref_length, alloc.vec.Vec.length, hs1w, hwf0]; omega))
       intro bw hbw
@@ -267,8 +267,8 @@ theorem encode_main (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val < tot
         have : digests.length = n.val := by show digests.val.length = n.val; omega
         rw [alloc.vec.Vec.len_val]; exact this
       simp only [hdl', bne_self_eq_false, Bool.false_eq_true, ite_false,
-        formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.build,
-        formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.root,
+        formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.build,
+        formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.root,
         hbd, hrt]
       apply WP.spec_bind (Pₘ := fun t => t = bd (alloc.vec.Vec.deref digests)) (by simp)
       rintro _ rfl

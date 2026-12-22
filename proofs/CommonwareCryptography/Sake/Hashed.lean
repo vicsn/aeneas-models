@@ -4,7 +4,7 @@ public import LawfulCheck.Slice
 
 /-! # What the steps compute on the hashed instance
 
-What the four production steps of `cryptography/src/handshake/sake/formal.environment.rules.rs` compute on the
+What the four model steps of `cryptography/src/handshake/sake/formal/environment/rules.rs` compute on the
 hashed instance of `cryptography/src/handshake/sake/formal/environment/model/instance.rs`, for every hash whose
 functions return, and what the claims' collision checks compute. The steps commit the same terms
 as on the symbolic instance; only their comparisons differ, which read the bytes of digests.

@@ -38,7 +38,8 @@ theorem fold_loop_eq (s : Slice Std.U64) : ∀ (n i : Nat) (acc : Term),
     Sequential.Insts.Commonware_parallelStrategy.fold_loop
       (core.iter.traits.collect.IntoIterator.Blanket
         (core.iter.traits.iterator.IteratorSliceIter Std.U64))
-      P.Insts.CoreOpsFunctionFnPairTermShared0U64Term ⟨s, i⟩ formal.claims.terms.fold acc
+      P.Insts.CoreOpsFunctionFnTupleTerm P.Insts.CoreOpsFunctionFnPairTermShared0U64Term
+      P.Insts.CoreOpsFunctionFnPairTermTermTerm ⟨s, i⟩ formal.claims.terms.fold acc
     = .ok (folded acc (s.val.drop i)) := by
   intro n
   induction n with
@@ -54,6 +55,7 @@ theorem fold_loop_eq (s : Slice Std.U64) : ∀ (n i : Nat) (acc : Term),
     have hi : i < s.val.length := by omega
     have hd : s.val.drop i = s.val[i] :: s.val.drop (i + 1) := List.drop_eq_getElem_cons hi
     simp [core.slice.iter.IteratorSliceIter.next, hi,
+      Strategy.fold.closure_1.Insts.CoreOpsFunctionFnTupleRMut1TupleClause1_ItemR.call,
       P.Insts.CoreOpsFunctionFnPairTermShared0U64Term.call, formal.claims.terms.fold]
     rw [ih (i + 1) _ (by omega)]
     simp only [folded]
@@ -112,6 +114,7 @@ theorem sequential_fold_is_fold_tree_true
   unfold formal.claims.sequential_fold_is_fold_tree
     Sequential.Insts.Commonware_parallelStrategy.fold formal.claims.terms.is_fold_tree
   simp [core.slice.Slice.iter, P.Insts.CoreOpsFunctionFnTupleTerm.call,
+    Strategy.fold.closure.Insts.CoreOpsFunctionFnTupleTuple.call,
     formal.claims.terms.identity, hloop, htree, hs]
   scalar_tac
 

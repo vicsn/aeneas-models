@@ -46,8 +46,8 @@ theorem np2_le_of_le_pow (n k : Nat) (h : n ≤ 2 ^ k) : np2 n ≤ 2 ^ k :=
 
 theorem next_power_of_two_loop.spec (n power : Std.Usize) (j : Nat) (hn : n.val ≤ 65536)
     (hj : j ≤ 16) (hp : power.val = 2 ^ j) (hlow : j = 0 ∨ 2 ^ (j - 1) < n.val) :
-    rate.schedule.next_power_of_two_loop n power ⦃ r => r.val = np2 n.val ⦄ := by
-  unfold rate.schedule.next_power_of_two_loop
+    formal.environment.model.schedule.next_power_of_two_loop n power ⦃ r => r.val = np2 n.val ⦄ := by
+  unfold formal.environment.model.schedule.next_power_of_two_loop
   have hnb := numBits_ge
   split
   · have hlt : power.val < n.val := by scalar_tac
@@ -75,14 +75,14 @@ decreasing_by omega
 
 /-- Production's `next_power_of_two` returns the smallest power of two at least `n`. -/
 @[step] theorem next_power_of_two.spec (n : Std.Usize) (hn : n.val ≤ 65536) :
-    rate.schedule.next_power_of_two n ⦃ r => r.val = np2 n.val ⦄ :=
+    formal.environment.model.schedule.next_power_of_two n ⦃ r => r.val = np2 n.val ⦄ :=
   next_power_of_two_loop.spec n 1#usize 0 hn (by omega) (by simp) (Or.inl rfl)
 
 /-! ## The received flags -/
 
 /-- The `Received` instance of the flags. -/
 abbrev RInst :=
-  Commonware_cryptographyReed_solomonRateScheduleReceived
+  Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleReceived
 
 /-- Whether position `i` holds a received shard. -/
 def flag (f : formal.environment.model.rate.Flags) (i : Nat) : Bool :=
@@ -90,9 +90,9 @@ def flag (f : formal.environment.model.rate.Flags) (i : Nat) : Bool :=
 
 @[step] theorem received.spec (f : formal.environment.model.rate.Flags) (i : Std.Usize) :
     RInst.received f i ⦃ b => b = flag f i.val ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleReceived.received
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleReceived.received
     f i ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleReceived.received
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleReceived.received
   dsimp only
   split
   · have hlt : i.val < f.data.val.length := by scalar_tac
@@ -129,7 +129,7 @@ abbrev Work := formal.environment.model.rate.ElementWork
 
 /-- The `Work` instance of the element model. -/
 abbrev WInst :=
-  Commonware_cryptographyReed_solomonRateScheduleWork
+  Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork
 
 /-- Shard `i` of the work buffer, as a field element. -/
 def gw (e : Work) (i : Nat) : GF := g e.elements i
@@ -155,9 +155,9 @@ theorem SameW.good {e r : Work} (h : SameW e r) (hg : Good e) : Good r := by
 
 @[step] theorem shard_count.spec (e : Work) :
     WInst.shard_count e ⦃ r => r.val = e.elements.data.val.length ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.shard_count
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.shard_count
     e ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.shard_count
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.shard_count
   step*
 
 /-- `zero` zeroes shards `start..stop` and leaves the others. -/
@@ -166,9 +166,9 @@ theorem zero.spec (e : Work) (start stop : Std.Usize) (hle : start.val ≤ stop.
     WInst.zero e start stop ⦃ o => SameW e o ∧
       (∀ k, start.val ≤ k → k < stop.val → gw o k = 0) ∧
       ∀ k, (k < start.val ∨ stop.val ≤ k) → gw o k = gw e k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.zero
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.zero
     e start stop ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.zero
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.zero
   step with transform_claims.vec_index_mut_range.spec e.elements.data
     { start := start, «end» := stop } (by scalar_tac) (by scalar_tac) as ⟨s, back, hsl, hback⟩
   step with core.slice.Slice.fill.spec core.clone.CloneU16 s 0#u16 (by simp) as ⟨s1, hl1, hv1⟩
@@ -182,9 +182,9 @@ theorem zero.spec (e : Work) (start stop : Std.Usize) (hle : start.val ≤ stop.
 theorem clear.spec (e : Work) (i : Std.Usize) (hi : i.val < e.elements.data.val.length) :
     WInst.clear e i ⦃ o =>
       SameW e o ∧ gw o i.val = 0 ∧ ∀ k, k ≠ i.val → gw o k = gw e k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.clear
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.clear
     e i ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.clear
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.clear
   step as ⟨x, back, hx, hback⟩
   subst hback
   refine ⟨⟨by simp, rfl, rfl, rfl⟩, ?_, ?_⟩
@@ -200,9 +200,9 @@ theorem mul.spec (e : Work) (i : Std.Usize) (l : Std.U16) (hg : Good e)
     (hi : i.val < e.elements.data.val.length) :
     WInst.mul e i l ⦃ o => SameW e o ∧ gw o i.val = gx l.val * gw e i.val ∧
       ∀ k, k ≠ i.val → gw o k = gw e k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.mul
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.mul
     e i l ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.mul
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.mul
   step as ⟨value, hvalue⟩
   step with mul.gspec value l e.elements.exp e.elements.log hg.1 as ⟨p, hp⟩
   step as ⟨x, back, hx, hback⟩
@@ -223,9 +223,9 @@ theorem copy_within.spec (e : Work) (src dest count : Std.Usize)
     WInst.copy_within e src dest count ⦃ o => SameW e o ∧
       (∀ j < count.val, gw o (dest.val + j) = gw e (src.val + j)) ∧
       ∀ k, (k < dest.val ∨ dest.val + count.val ≤ k) → gw o k = gw e k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.copy_within
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.copy_within
     e src dest count ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.copy_within
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.copy_within
   simp only [alloc.vec.Vec.deref_mut, lift]
   step as ⟨i, hi⟩
   have hl : e.elements.data.slice.val.length = e.elements.data.val.length := rfl
@@ -254,9 +254,9 @@ theorem fft.spec (e : Work) (pos size trunc delta : Std.Usize) (k : Nat) (hg : G
       ∀ t < trunc.val,
         gw o (pos.val + t) =
           novEval (fun j => gw e (pos.val + j)) size.val (delta.val + t) ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.fft
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.fft
     e pos size trunc delta ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.fft
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.fft
   step with transform.fft.spec e.elements e.skew pos size trunc delta k hg.1 hg.2 hk hsize htr
     hlen hdel hbound as ⟨o, hs, hf, hv⟩
   exact ⟨⟨hs.1, hs.2.1, hs.2.2, rfl⟩, hf, hv⟩
@@ -272,9 +272,9 @@ theorem ifft.spec (e : Work) (pos size trunc delta : Std.Usize) (k : Nat) (hg : 
       ∀ t < size.val,
         novEval (fun j => gw o (pos.val + j)) size.val (delta.val + t) =
           gw e (pos.val + t) ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.ifft
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.ifft
     e pos size trunc delta ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.ifft
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.ifft
   step with transform.ifft.spec e.elements e.skew pos size trunc delta k hg.1 hg.2 hk hsize htr
     hlen hdel hbound hz as ⟨o, hs, hf, hv⟩
   exact ⟨⟨hs.1, hs.2.1, hs.2.2, rfl⟩, hf, hv⟩
@@ -284,9 +284,9 @@ theorem formal_derivative.spec (e : Work) (hn : e.elements.data.val.length ≤ 6
     WInst.formal_derivative e ⦃ o => SameW e o ∧
       ∀ k < e.elements.data.val.length,
         gw o k = gw e k + derivCoeff (gw e) e.elements.data.val.length k ⦄ := by
-  show Commonware_cryptographyReed_solomonRateScheduleWork.formal_derivative
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.formal_derivative
     e ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonRateScheduleWork.formal_derivative
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelScheduleWork.formal_derivative
   step with derivative.formal_derivative.spec e.elements hn as ⟨o, h1, h2, h3, h4⟩
   exact ⟨⟨h3, h1, h2, rfl⟩, h4⟩
 

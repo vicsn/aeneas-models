@@ -36,18 +36,18 @@ theorem get_set (a : Table) (i : Std.Usize) (x : Std.U16) (k : Nat) (hi : i.val 
 
 theorem fill_polynomial_logarithms_loop.spec (exp : Table) (state : Std.Usize) (i : Std.U16)
     (hs : state.val = pw i.val) (hinv : ∀ j < i.val, get exp (pw j) = j) :
-    engine.tables.fill_polynomial_logarithms_loop exp state i ⦃ r =>
+    formal.environment.model.tables.fill_polynomial_logarithms_loop exp state i ⦃ r =>
       ∀ j < 65535, get r (pw j) = j ⦄ := by
-  unfold engine.tables.fill_polynomial_logarithms_loop
+  unfold formal.environment.model.tables.fill_polynomial_logarithms_loop
   simp only [engine.GF_MODULUS]
   have hnb := numBits_ge
   have hst : state.val < 65536 := by rw [hs]; exact pw_lt _
   step*
   have hs1 := shift_val state state1 hst state1_post
   have hi : i.val < 65535 := by scalar_tac
-  have hinv' : ∀ j < i.val + 1, get a (pw j) = j := by
+  have hinv' : ∀ j < i.val + 1, get exp1 (pw j) = j := by
     intro j hj
-    rw [a_post, get_set _ _ _ _ hst]
+    rw [exp1_post, get_set _ _ _ _ hst]
     by_cases h : j = i.val
     · subst h; simp [hs]
     · have : pw j ≠ state.val := by
@@ -63,7 +63,7 @@ theorem fill_polynomial_logarithms_loop.spec (exp : Table) (state : Std.Usize) (
       omega
     step as ⟨i1, hi1⟩
     have hi1' : i1.val = i.val + 1 := by scalar_tac
-    exact fill_polynomial_logarithms_loop.spec a _ i1 (by
+    exact fill_polynomial_logarithms_loop.spec exp1 _ i1 (by
       rw [UScalar.val_xor, hs1, hi1', hnext, tx_rust _ hst]
       simp [hge', engine.GF_POLYNOMIAL]) (by rw [hi1']; exact hinv')
   · rename_i hge
@@ -73,7 +73,7 @@ theorem fill_polynomial_logarithms_loop.spec (exp : Table) (state : Std.Usize) (
       omega
     step as ⟨i1, hi1⟩
     have hi1' : i1.val = i.val + 1 := by scalar_tac
-    exact fill_polynomial_logarithms_loop.spec a _ i1 (by
+    exact fill_polynomial_logarithms_loop.spec exp1 _ i1 (by
       rw [hs1, hi1', hnext, tx_rust _ hst]
       simp [hge']) (by rw [hi1']; exact hinv')
 termination_by 65535 - i.val
@@ -83,8 +83,8 @@ decreasing_by all_goals scalar_decr_tac
 def IsDlog (exp : Table) : Prop := (∀ j < 65535, get exp (pw j) = j) ∧ get exp 0 = 65535
 
 @[step] theorem fill_polynomial_logarithms.spec (exp : Table) :
-    engine.tables.fill_polynomial_logarithms exp ⦃ r => IsDlog r ⦄ := by
-  unfold engine.tables.fill_polynomial_logarithms
+    formal.environment.model.tables.fill_polynomial_logarithms exp ⦃ r => IsDlog r ⦄ := by
+  unfold formal.environment.model.tables.fill_polynomial_logarithms
   step with fill_polynomial_logarithms_loop.spec as ⟨exp1, h1⟩
   · simp [pw]
   · step as ⟨r, hr⟩
@@ -104,15 +104,15 @@ theorem fill_cantor_polynomials_loop0_loop0.spec (log : Table) (basis : Std.U16)
     (width j : Std.Usize) (n : Nat) (hn : n < 16) (hw : width.val = 2 ^ n)
     (hb : basis.val = cantor[n]!) (hj : j.val ≤ width.val)
     (hinv : ∀ k < width.val + j.val, get log k = cpoly k (n + 1)) :
-    engine.tables.fill_cantor_polynomials_loop0_loop0 log basis width j ⦃ r =>
+    formal.environment.model.tables.fill_cantor_polynomials_loop0_loop0 log basis width j ⦃ r =>
       ∀ k < 2 ^ (n + 1), get r k = cpoly k (n + 1) ⦄ := by
-  unfold engine.tables.fill_cantor_polynomials_loop0_loop0
+  unfold formal.environment.model.tables.fill_cantor_polynomials_loop0_loop0
   have hw' : width.val ≤ 32768 := by
     rw [hw]; exact Nat.pow_le_pow_right (by decide) (by omega) |>.trans (by decide : 2 ^ 15 ≤ 32768)
   step*
   · intro k hk
     have hjw : j.val < 2 ^ n := by rw [← hw]; scalar_tac
-    rw [a_post, get_set _ _ _ _ (by scalar_tac)]
+    rw [log1_post, get_set _ _ _ _ (by scalar_tac)]
     by_cases h : k = i1.val
     · have hiv : i.val = cpoly j.val n := by
         rw [i_post, get_index _ _ (by scalar_tac), hinv _ (by scalar_tac)]
@@ -127,9 +127,9 @@ decreasing_by all_goals scalar_decr_tac
 
 theorem fill_cantor_polynomials_loop0.spec (log : Table) (i : Std.Usize) (hi : i.val ≤ 16)
     (hinv : ∀ k < 2 ^ i.val, get log k = cpoly k i.val) :
-    engine.tables.fill_cantor_polynomials_loop0 log i ⦃ r =>
+    formal.environment.model.tables.fill_cantor_polynomials_loop0 log i ⦃ r =>
       ∀ k < 65536, get r k = toPoly k ⦄ := by
-  unfold engine.tables.fill_cantor_polynomials_loop0
+  unfold formal.environment.model.tables.fill_cantor_polynomials_loop0
   simp only [engine.GF_BITS]
   have hnb := numBits_ge
   have hsz := usize_size_ge
@@ -158,8 +158,8 @@ termination_by 16 - i.val
 decreasing_by all_goals scalar_decr_tac
 
 @[step] theorem fill_cantor_polynomials.spec (log : Table) :
-    engine.tables.fill_cantor_polynomials log ⦃ r => ∀ k < 65536, get r k = toPoly k ⦄ := by
-  unfold engine.tables.fill_cantor_polynomials
+    formal.environment.model.tables.fill_cantor_polynomials log ⦃ r => ∀ k < 65536, get r k = toPoly k ⦄ := by
+  unfold formal.environment.model.tables.fill_cantor_polynomials
   step as ⟨a, ha⟩
   apply fill_cantor_polynomials_loop0.spec a 0#usize (by simp)
   intro k hk
@@ -171,13 +171,13 @@ decreasing_by all_goals scalar_decr_tac
 theorem fill_logarithms_loop.spec (exp log : Table) (i : Std.Usize) (hi : i.val ≤ 65536)
     (hdone : ∀ k < i.val, get log k = get exp (toPoly k))
     (htodo : ∀ k, i.val ≤ k → k < 65536 → get log k = toPoly k) :
-    engine.tables.fill_logarithms_loop exp log i ⦃ r =>
+    formal.environment.model.tables.fill_logarithms_loop exp log i ⦃ r =>
       ∀ k < 65536, get r k = get exp (toPoly k) ⦄ := by
-  unfold engine.tables.fill_logarithms_loop
+  unfold formal.environment.model.tables.fill_logarithms_loop
   simp only [engine.GF_ORDER]
   step*
   · intro k hk
-    rw [a_post, get_set _ _ _ _ (by scalar_tac)]
+    rw [log1_post, get_set _ _ _ _ (by scalar_tac)]
     by_cases h : k = i.val
     · simp only [h, ite_true]
       rw [i2_post, get_index _ _ (by scalar_tac), i1_post, U16.cast_Usize_val_eq, polynomial_post,
@@ -185,7 +185,7 @@ theorem fill_logarithms_loop.spec (exp log : Table) (i : Std.Usize) (hi : i.val 
     · simp only [h, ite_false]
       exact hdone k (by scalar_tac)
   · intro k hk1 hk2
-    rw [a_post, get_set _ _ _ _ (by scalar_tac)]
+    rw [log1_post, get_set _ _ _ _ (by scalar_tac)]
     have : k ≠ i.val := by scalar_tac
     simp only [this, ite_false]
     exact htodo k (by scalar_tac) hk2
@@ -193,23 +193,23 @@ termination_by 65536 - i.val
 decreasing_by all_goals scalar_decr_tac
 
 @[step] theorem fill_logarithms.spec (exp log : Table) (h : ∀ k < 65536, get log k = toPoly k) :
-    engine.tables.fill_logarithms exp log ⦃ r => ∀ k < 65536, get r k = get exp (toPoly k) ⦄ := by
-  unfold engine.tables.fill_logarithms
+    formal.environment.model.tables.fill_logarithms exp log ⦃ r => ∀ k < 65536, get r k = get exp (toPoly k) ⦄ := by
+  unfold formal.environment.model.tables.fill_logarithms
   exact fill_logarithms_loop.spec exp log 0#usize (by simp) (by simp) (fun k _ hk => h k hk)
 
 theorem fill_exponentials_loop.spec (exp log : Table) (i : Std.Usize) (hi : i.val ≤ 65536)
     (hinj : ∀ a b, a < 65536 → b < 65536 → get log a = get log b → a = b)
     (hinv : ∀ k < i.val, get exp (get log k) = k) :
-    engine.tables.fill_exponentials_loop exp log i ⦃ r =>
+    formal.environment.model.tables.fill_exponentials_loop exp log i ⦃ r =>
       ∀ k < 65536, get r (get log k) = k ⦄ := by
-  unfold engine.tables.fill_exponentials_loop
+  unfold formal.environment.model.tables.fill_exponentials_loop
   simp only [engine.GF_ORDER]
   step*
   · intro k hk
     have hi2 : i2.val = get log i.val := by
       rw [i2_post, U16.cast_Usize_val_eq, i1_post, get_index _ _ (by scalar_tac)]
     have hlt : i.val < 65536 := by scalar_tac
-    rw [a_post, get_set _ _ _ _ (by rw [hi2]; exact get_lt _ _), hi2]
+    rw [exp1_post, get_set _ _ _ _ (by rw [hi2]; exact get_lt _ _), hi2]
     by_cases h : k = i.val
     · subst h
       simp only [ite_true]
@@ -223,10 +223,10 @@ decreasing_by all_goals scalar_decr_tac
 
 @[step] theorem fill_exponentials.spec (exp log : Table)
     (hinj : ∀ a b, a < 65536 → b < 65536 → get log a = get log b → a = b) :
-    engine.tables.fill_exponentials exp log ⦃ r => ∃ e : Table,
+    formal.environment.model.tables.fill_exponentials exp log ⦃ r => ∃ e : Table,
       (∀ k < 65536, get e (get log k) = k) ∧
       ∀ n, get r n = if n = 65535 then get e 0 else get e n ⦄ := by
-  unfold engine.tables.fill_exponentials
+  unfold formal.environment.model.tables.fill_exponentials
   step with fill_exponentials_loop.spec exp log 0#usize (by simp) hinj (by simp) as ⟨e, he⟩
   step*
   refine ⟨e, he, ?_⟩
@@ -243,35 +243,42 @@ structure TableSpec (exp log : Table) : Prop where
   log_zero : get log 0 = 65535
   exp_pw : ∀ n < 65536, toPoly (get exp n) = pw n
 
-@[step] theorem fill_exp_log.spec (exp log : Table) :
-    engine.tables.fill_exp_log exp log ⦃ r => TableSpec r.1 r.2 ⦄ := by
-  unfold engine.tables.fill_exp_log
-  step as ⟨d, hd⟩
-  step as ⟨log1, hlog1⟩
-  step as ⟨l, hl⟩
-  have hl0 : get l 0 = 65535 := by rw [hl 0 (by decide), toPoly_zero, hd.2]
-  have hlnz : ∀ a, a ≠ 0 → a < 65536 → get l a < 65535 ∧ pw (get l a) = toPoly a := by
-    intro a ha0 ha
-    have hne : toPoly a ≠ 0 := by
-      intro e; exact ha0 (toPoly_inj a 0 ha (by decide) (by rw [e, toPoly_zero]))
-    obtain ⟨j, hj, hpj⟩ := pw_surj _ hne (toPoly_lt a)
-    rw [hl a ha, ← hpj, hd.1 j hj]
-    exact ⟨hj, rfl⟩
-  have hinj : ∀ a b, a < 65536 → b < 65536 → get l a = get l b → a = b := by
-    intro a b ha hb e
-    by_cases ha0 : a = 0
-    · by_cases hb0 : b = 0
-      · rw [ha0, hb0]
-      · have := (hlnz b hb0 hb).1
-        rw [← e, ha0, hl0] at this
-        omega
-    · by_cases hb0 : b = 0
-      · have := (hlnz a ha0 ha).1
-        rw [e, hb0, hl0] at this
-        omega
-      · apply toPoly_inj a b ha hb
-        rw [← (hlnz a ha0 ha).2, ← (hlnz b hb0 hb).2, e]
-  step with fill_exponentials.spec d l hinj as ⟨r, e, he, hr⟩
+/-- The logarithms that a table of discrete logarithms gives the elements. -/
+theorem dlog_log (d l : Table) (hd : IsDlog d)
+    (hl : ∀ k < 65536, get l k = get d (toPoly k)) :
+    get l 0 = 65535 ∧ ∀ a, a ≠ 0 → a < 65536 → get l a < 65535 ∧ pw (get l a) = toPoly a := by
+  refine ⟨by rw [hl 0 (by decide), toPoly_zero, hd.2], ?_⟩
+  intro a ha0 ha
+  have hne : toPoly a ≠ 0 := by
+    intro e; exact ha0 (toPoly_inj a 0 ha (by decide) (by rw [e, toPoly_zero]))
+  obtain ⟨j, hj, hpj⟩ := pw_surj _ hne (toPoly_lt a)
+  rw [hl a ha, ← hpj, hd.1 j hj]
+  exact ⟨hj, rfl⟩
+
+/-- Different elements have different logarithms. -/
+theorem dlog_inj (d l : Table) (hd : IsDlog d)
+    (hl : ∀ k < 65536, get l k = get d (toPoly k)) :
+    ∀ a b, a < 65536 → b < 65536 → get l a = get l b → a = b := by
+  obtain ⟨hl0, hlnz⟩ := dlog_log d l hd hl
+  intro a b ha hb e
+  by_cases ha0 : a = 0
+  · by_cases hb0 : b = 0
+    · rw [ha0, hb0]
+    · have := (hlnz b hb0 hb).1
+      rw [← e, ha0, hl0] at this
+      omega
+  · by_cases hb0 : b = 0
+    · have := (hlnz a ha0 ha).1
+      rw [e, hb0, hl0] at this
+      omega
+    · apply toPoly_inj a b ha hb
+      rw [← (hlnz a ha0 ha).2, ← (hlnz b hb0 hb).2, e]
+
+/-- The logarithms and their inverse, with entry 65535 set to entry zero, are the tables. -/
+theorem TableSpec.of (d l e r : Table) (hd : IsDlog d)
+    (hl : ∀ k < 65536, get l k = get d (toPoly k)) (he : ∀ k < 65536, get e (get l k) = k)
+    (hr : ∀ n, get r n = if n = 65535 then get e 0 else get e n) : TableSpec r l := by
+  obtain ⟨hl0, hlnz⟩ := dlog_log d l hd hl
   have hexp : ∀ n < 65535, toPoly (get e n) = pw n := by
     intro n hn
     have hj : ofPoly (pw n) < 65536 := ofPoly_lt _
@@ -295,6 +302,43 @@ structure TableSpec (exp log : Table) : Prop where
       rw [hexp 0 (by decide), pw_modulus]; rfl
     · simp only [h, ite_false]
       exact hexp n (by omega)
+
+@[step] theorem fill_exp_log.spec (exp log : Table) :
+    formal.environment.model.tables.fill_exp_log exp log ⦃ r => TableSpec r.1 r.2 ⦄ := by
+  unfold formal.environment.model.tables.fill_exp_log
+  step as ⟨d, hd⟩
+  step as ⟨log1, hlog1⟩
+  step as ⟨l, hl⟩
+  step with fill_exponentials.spec d l (dlog_inj d l hd hl) as ⟨r, e, he, hr⟩
+  exact TableSpec.of d l e r hd hl he hr
+
+/-- Two tables with the same entries are equal. -/
+theorem table_ext {n : Std.Usize} (a b : Array Std.U16 n)
+    (h : ∀ k < n.val, (a.val[k]!).val = (b.val[k]!).val) : a = b := by
+  rw [Array.eq_iff]
+  have ha : a.val.length = n.val := a.property
+  have hb : b.val.length = n.val := b.property
+  apply List.ext_getElem (by rw [ha, hb])
+  intro k h1 h2
+  have := h k (by omega)
+  rw [getElem!_pos a.val k h1, getElem!_pos b.val k h2] at this
+  exact UScalar.eq_of_val_eq this
+
+/-- `TableSpec` determines the tables. -/
+theorem TableSpec.unique {exp log exp' log' : Table} (h : TableSpec exp log)
+    (h' : TableSpec exp' log') : exp = exp' ∧ log = log' := by
+  constructor
+  · apply table_ext
+    intro k hk
+    exact toPoly_inj _ _ (get_lt exp k) (get_lt exp' k)
+      ((h.exp_pw k hk).trans (h'.exp_pw k hk).symm)
+  · apply table_ext
+    intro k hk
+    show get log k = get log' k
+    by_cases h0 : k = 0
+    · rw [h0, h.log_zero, h'.log_zero]
+    · exact pw_inj _ _ (h.log_lt k h0 hk) (h'.log_lt k h0 hk)
+        ((h.log_pw k h0 hk).trans (h'.log_pw k h0 hk).symm)
 
 end
 end commonware_cryptography.reed_solomon.tables

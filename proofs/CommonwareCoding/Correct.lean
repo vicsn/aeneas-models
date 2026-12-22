@@ -33,7 +33,7 @@ include hf in
 theorem check_at_loop_spec (lv : P → Std.U32) (hlv : ∀ p, ci.leaves model.commitment p = ok (lv p))
     (vf : P → Std.U32 → Digest → Digest → Bool)
     (hvf : ∀ p i d r, ci.verify model.commitment p i d r = ok (vf p i d r))
-    (total : Std.U16) (root : Digest) (chunks : Slice (rules.Chunk Shard P)) (indices : Slice Std.U16)
+    (total : Std.U16) (root : Digest) (chunks : Slice (environment.rules.Chunk Shard P)) (indices : Slice Std.U16)
     (w : List Shard) (hcl : chunks.length = total.val)
     (hcj : ∀ j (hj : j < chunks.length), w[j]? = some (chunks.val[j]).shard)
     (checked : alloc.vec.Vec CS) (i : Std.Usize) (hil : i.val ≤ indices.length)

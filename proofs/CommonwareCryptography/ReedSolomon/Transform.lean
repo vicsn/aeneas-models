@@ -4,7 +4,7 @@ public import CommonwareCryptography.ReedSolomon.Skew
 
 /-! # The transforms evaluate and interpolate in the novel basis
 
-Production's schedules of the `Scalar` engine's FFT and IFFT (`engine/transform.rs`), run on
+The model's schedules of the `Scalar` engine's FFT and IFFT (`formal/environment/model/transform.rs`), run on
 shards of one field element each (`formal/environment/model/elements.rs`), evaluate a polynomial given by its
 coefficients in the novel basis and interpolate one from its values. `fft.spec` and `ifft.spec`
 are the statements for later layers. Checked; nothing here is trusted. -/
@@ -77,15 +77,15 @@ abbrev Elements := formal.environment.model.elements.Elements
 
 /-- The butterflies of the element model. -/
 abbrev BInst :=
-  Commonware_cryptographyReed_solomonEngineTransformButterflies
+  Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformButterflies
 
 /-- The two-layer butterflies of the element model. -/
 abbrev QInst :=
-  Commonware_cryptographyReed_solomonEngineTransformQuads
+  Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformQuads
 
 /-- The range operations of the element model. -/
 abbrev XInst :=
-  Commonware_cryptographyReed_solomonEngineTransformShardXor
+  Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformShardXor
 
 /-- Element `i` of a vector, as a field element. -/
 def gv (v : alloc.vec.Vec Std.U16) (i : Nat) : GF := w (v.val[i]!).val
@@ -137,9 +137,9 @@ theorem xor.spec (e : Elements) (x y : Std.Usize) (hx : x.val < e.data.val.lengt
     (hy : y.val < e.data.val.length) :
     BInst.xor e x y ⦃ r => Same e r ∧ g r x.val = g e x.val + g e y.val ∧
       ∀ k, k ≠ x.val → g r k = g e k ⦄ := by
-  show Commonware_cryptographyReed_solomonEngineTransformButterflies.xor
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformButterflies.xor
     e x y ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonEngineTransformButterflies.xor
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformButterflies.xor
   step*
   refine ⟨⟨?_, rfl, rfl⟩, ?_, ?_⟩
   · simp [index_mut_back_post]
@@ -161,9 +161,9 @@ theorem fft_butterfly.spec (e : Elements) (x y : Std.Usize) (l : Std.U16)
     (ht : TableSpec e.exp e.log) (hx : x.val < e.data.val.length)
     (hy : y.val < e.data.val.length) (hxy : x.val ≠ y.val) :
     BInst.fft_butterfly e x y l ⦃ r => Bfly (gx l.val) x.val y.val e r ⦄ := by
-  show Commonware_cryptographyReed_solomonEngineTransformButterflies.fft_butterfly
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformButterflies.fft_butterfly
     e x y l ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonEngineTransformButterflies.fft_butterfly
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformButterflies.fft_butterfly
   step as ⟨i, hi⟩
   step with mul.gspec i l e.exp e.log ht as ⟨product, hp⟩
   step as ⟨i1, back, hi1, hback⟩
@@ -201,9 +201,9 @@ theorem ifft_butterfly.spec (e : Elements) (x y : Std.Usize) (l : Std.U16)
     (ht : TableSpec e.exp e.log) (hx : x.val < e.data.val.length)
     (hy : y.val < e.data.val.length) (hxy : x.val ≠ y.val) :
     BInst.ifft_butterfly e x y l ⦃ r => IBfly (gx l.val) x.val y.val e r ⦄ := by
-  show Commonware_cryptographyReed_solomonEngineTransformButterflies.ifft_butterfly
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformButterflies.ifft_butterfly
     e x y l ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonEngineTransformButterflies.ifft_butterfly
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformButterflies.ifft_butterfly
   step as ⟨value, hvalue⟩
   step as ⟨i, back, hi, hback⟩
   subst hback
@@ -372,7 +372,7 @@ theorem iquad_of_ibfly (s01 s23 s02 : GF) (p d : Nat) (hd : 0 < d) (e e1 e2 e3 e
     rw [f4 k k1 k3, f3 k k0 k2, f2 k k2 k3, f1 k k0 k1]
 
 theorem fft_two_layers_eq (e : Elements) (pos dist : Std.Usize) (l01 l23 l02 : Std.U16) :
-    engine.transform.fft_two_layers BInst e pos dist l01 l23 l02 = (do
+    formal.environment.model.transform.fft_two_layers BInst e pos dist l01 l23 l02 = (do
       let s1 ← pos + dist
       let s2 ← s1 + dist
       let s3 ← s2 + dist
@@ -380,11 +380,11 @@ theorem fft_two_layers_eq (e : Elements) (pos dist : Std.Usize) (l01 l23 l02 : S
       let e2 ← fbf e1 s1 s3 l02
       let e3 ← fbf e2 pos s1 l01
       fbf e3 s2 s3 l23) := by
-  unfold engine.transform.fft_two_layers fbf
+  unfold formal.environment.model.transform.fft_two_layers fbf
   by_cases h : l02 = engine.GF_MODULUS <;> simp only [h, ↓reduceIte, Std.bind_assoc]
 
 theorem ifft_two_layers_eq (e : Elements) (pos dist : Std.Usize) (l01 l23 l02 : Std.U16) :
-    engine.transform.ifft_two_layers BInst e pos dist l01 l23 l02 = (do
+    formal.environment.model.transform.ifft_two_layers BInst e pos dist l01 l23 l02 = (do
       let s1 ← pos + dist
       let s2 ← s1 + dist
       let s3 ← s2 + dist
@@ -392,7 +392,7 @@ theorem ifft_two_layers_eq (e : Elements) (pos dist : Std.Usize) (l01 l23 l02 : 
       let e2 ← ibf e1 s2 s3 l23
       let e3 ← ibf e2 pos s2 l02
       ibf e3 s1 s3 l02) := by
-  unfold engine.transform.ifft_two_layers ibf
+  unfold formal.environment.model.transform.ifft_two_layers ibf
   by_cases h : l02 = engine.GF_MODULUS <;> simp only [h, ↓reduceIte]
 
 theorem Same.tables {e r : Elements} (h : Same e r) (ht : TableSpec e.exp e.log) :
@@ -406,7 +406,7 @@ theorem fft_quad.spec (e : Elements) (pos dist : Std.Usize) (l01 l23 l02 : Std.U
     QInst.fft_quad e pos dist l01 l23 l02 ⦃ r => Same e r ∧
       FQuadVals (coef l01.val) (coef l23.val) (coef l02.val) pos.val dist.val e r ∧
       QuadFrame pos.val dist.val e r ⦄ := by
-  show engine.transform.fft_two_layers BInst e pos dist l01 l23 l02 ⦃ _ ⦄
+  show formal.environment.model.transform.fft_two_layers BInst e pos dist l01 l23 l02 ⦃ _ ⦄
   rw [fft_two_layers_eq]
   step as ⟨s1, hs1⟩
   step as ⟨s2, hs2⟩
@@ -433,7 +433,7 @@ theorem ifft_quad.spec (e : Elements) (pos dist : Std.Usize) (l01 l23 l02 : Std.
     QInst.ifft_quad e pos dist l01 l23 l02 ⦃ r => Same e r ∧
       IQuadVals (coef l01.val) (coef l23.val) (coef l02.val) pos.val dist.val e r ∧
       QuadFrame pos.val dist.val e r ⦄ := by
-  show engine.transform.ifft_two_layers BInst e pos dist l01 l23 l02 ⦃ _ ⦄
+  show formal.environment.model.transform.ifft_two_layers BInst e pos dist l01 l23 l02 ⦃ _ ⦄
   rw [ifft_two_layers_eq]
   step as ⟨s1, hs1⟩
   step as ⟨s2, hs2⟩
@@ -463,13 +463,13 @@ theorem fft_passes_loop0_loop0_loop0.spec (e : Elements) (pos dist r : Std.Usize
     (l01 l02 l23 : Std.U16) (i : Std.Usize) (ht : TableSpec e.exp e.log) (hd : 0 < dist.val)
     (hri : r.val ≤ i.val) (hir : i.val ≤ r.val + dist.val)
     (hb : pos.val + r.val + 4 * dist.val ≤ e.data.val.length) :
-    engine.transform.fft_passes_loop0_loop0_loop0 QInst e pos dist r l01 l02 l23 i ⦃ o =>
+    formal.environment.model.transform.fft_passes_loop0_loop0_loop0 QInst e pos dist r l01 l02 l23 i ⦃ o =>
       Same e o ∧
       (∀ j, i.val ≤ j → j < r.val + dist.val →
         FQuadVals (coef l01.val) (coef l23.val) (coef l02.val) (pos.val + j) dist.val e o) ∧
       ∀ k, (∀ j, i.val ≤ j → j < r.val + dist.val → QuadIdx (pos.val + j) dist.val k) →
         g o k = g e k ⦄ := by
-  unfold engine.transform.fft_passes_loop0_loop0_loop0
+  unfold formal.environment.model.transform.fft_passes_loop0_loop0_loop0
   step as ⟨i1, hi1⟩
   split
   · have hlt : i.val < r.val + dist.val := by scalar_tac
@@ -513,13 +513,13 @@ theorem ifft_passes_loop0_loop0_loop0.spec (e : Elements) (pos dist r : Std.Usiz
     (l01 l02 l23 : Std.U16) (i : Std.Usize) (ht : TableSpec e.exp e.log) (hd : 0 < dist.val)
     (hri : r.val ≤ i.val) (hir : i.val ≤ r.val + dist.val)
     (hb : pos.val + r.val + 4 * dist.val ≤ e.data.val.length) :
-    engine.transform.ifft_passes_loop0_loop0_loop0 QInst e pos dist r l01 l02 l23 i ⦃ o =>
+    formal.environment.model.transform.ifft_passes_loop0_loop0_loop0 QInst e pos dist r l01 l02 l23 i ⦃ o =>
       Same e o ∧
       (∀ j, i.val ≤ j → j < r.val + dist.val →
         IQuadVals (coef l01.val) (coef l23.val) (coef l02.val) (pos.val + j) dist.val e o) ∧
       ∀ k, (∀ j, i.val ≤ j → j < r.val + dist.val → QuadIdx (pos.val + j) dist.val k) →
         g o k = g e k ⦄ := by
-  unfold engine.transform.ifft_passes_loop0_loop0_loop0
+  unfold formal.environment.model.transform.ifft_passes_loop0_loop0_loop0
   step as ⟨i1, hi1⟩
   split
   · have hlt : i.val < r.val + dist.val := by scalar_tac
@@ -755,11 +755,11 @@ theorem fft_passes_loop0_loop0.spec (e : Elements) (skew : SkewT)
       Blk V delta.val pos.val (2 ^ m) e ρ)
     (hB : ∀ ρ, 4 * 2 ^ m ∣ ρ → r.val ≤ ρ → ρ < trunc.val →
       Blk V delta.val pos.val (4 * 2 ^ m) e ρ) :
-    engine.transform.fft_passes_loop0_loop0 QInst e skew pos trunc delta dist4 dist r ⦃ o =>
+    formal.environment.model.transform.fft_passes_loop0_loop0 QInst e skew pos trunc delta dist4 dist r ⦃ o =>
       Same e o ∧
       (∀ ρ, 2 ^ m ∣ ρ → ρ < trunc.val → Blk V delta.val pos.val (2 ^ m) o ρ) ∧
       ∀ k, (k < pos.val + r.val ∨ pos.val + n ≤ k) → g o k = g e k ⦄ := by
-  unfold engine.transform.fft_passes_loop0_loop0
+  unfold formal.environment.model.transform.fft_passes_loop0_loop0
   have e2 : 2 ^ (m + 1) = 2 * 2 ^ m := by rw [pow_succ]; ring
   have e4 : 2 ^ (m + 2) = 4 * 2 ^ m := by rw [pow_succ, pow_succ]; ring
   have hdpos : 0 < 2 ^ m := by positivity
@@ -851,13 +851,13 @@ theorem fft_passes_loop0.spec (e : Elements) (skew : SkewT)
     (hdel : 2 ^ k ∣ delta.val) (hbound : delta.val + n ≤ 65536)
     (hlen : pos.val + n ≤ e.data.val.length) (htr : trunc.val ≤ n)
     (hinv : ∀ ρ, 2 ^ k ∣ ρ → ρ < trunc.val → Blk V delta.val pos.val (2 ^ k) e ρ) :
-    engine.transform.fft_passes_loop0 QInst e skew pos trunc delta dist4 dist ⦃ res =>
+    formal.environment.model.transform.fft_passes_loop0 QInst e skew pos trunc delta dist4 dist ⦃ res =>
       Same e res.2 ∧ (res.1.val = 1 ∨ res.1.val = 2) ∧ res.1.val ∣ n ∧
       res.1.val ∣ delta.val ∧
       (∀ ρ, res.1.val ∣ ρ → ρ < trunc.val →
         Blk V delta.val pos.val res.1.val res.2 ρ) ∧
       ∀ i, (i < pos.val ∨ pos.val + n ≤ i) → g res.2 i = g e i ⦄ := by
-  unfold engine.transform.fft_passes_loop0
+  unfold formal.environment.model.transform.fft_passes_loop0
   have hnb := numBits_ge
   split
   · have hne : dist.val ≠ 0 := by scalar_tac
@@ -936,10 +936,10 @@ theorem fft_last_layer_loop.spec (e : Elements) (skew : SkewT)
     (hlen : pos.val + n ≤ e.data.val.length) (htr : trunc.val ≤ n) (hr : 2 ∣ r.val)
     (hA : ∀ ρ, ρ < r.val → ρ < trunc.val → g e (pos.val + ρ) = V ρ)
     (hB : ∀ ρ, 2 ∣ ρ → r.val ≤ ρ → ρ < trunc.val → Blk V delta.val pos.val 2 e ρ) :
-    engine.transform.fft_last_layer_loop BInst e skew pos trunc delta r ⦃ o =>
+    formal.environment.model.transform.fft_last_layer_loop BInst e skew pos trunc delta r ⦃ o =>
       Same e o ∧ (∀ ρ, ρ < trunc.val → g o (pos.val + ρ) = V ρ) ∧
       ∀ k, (k < pos.val + r.val ∨ pos.val + n ≤ k) → g o k = g e k ⦄ := by
-  unfold engine.transform.fft_last_layer_loop
+  unfold formal.environment.model.transform.fft_last_layer_loop
   split
   · have hlt : r.val < trunc.val := by scalar_tac
     have hfit : r.val + 2 ≤ n := dvd_step _ _ _ hr hn (by omega)
@@ -955,7 +955,7 @@ theorem fft_last_layer_loop.spec (e : Elements) (skew : SkewT)
       exact h
     have tail : ∀ e1 : Elements, Bfly (coef l.val) x.val (x.val + 1) e e1 → (do
         let r1 ← r + 2#usize
-        engine.transform.fft_last_layer_loop BInst e1 skew pos trunc delta r1) ⦃ o =>
+        formal.environment.model.transform.fft_last_layer_loop BInst e1 skew pos trunc delta r1) ⦃ o =>
           Same e o ∧ (∀ ρ, ρ < trunc.val → g o (pos.val + ρ) = V ρ) ∧
           ∀ k, (k < pos.val + r.val ∨ pos.val + n ≤ k) → g o k = g e k ⦄ := by
       intro e1 hb
@@ -984,14 +984,14 @@ theorem fft_last_layer_loop.spec (e : Elements) (skew : SkewT)
     split
     · have hmod : l = engine.GF_MODULUS := by assumption
       step as ⟨i1, hi1⟩
-      rw [show Commonware_cryptographyReed_solomonEngineTransformButterflies.xor e i1 x =
+      rw [show Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformButterflies.xor e i1 x =
         fbf e x i1 l by simp only [fbf, hmod, ↓reduceIte]]
       step with fbf.spec e x i1 l ht (by omega) (by omega) as ⟨e1, hb⟩
       rw [hi1] at hb
       exact tail e1 hb
     · have hmod : ¬ l = engine.GF_MODULUS := by assumption
       step as ⟨i1, hi1⟩
-      rw [show Commonware_cryptographyReed_solomonEngineTransformButterflies.fft_butterfly
+      rw [show Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformButterflies.fft_butterfly
         e x i1 l = fbf e x i1 l by simp only [fbf, hmod, ↓reduceIte]]
       step with fbf.spec e x i1 l ht (by omega) (by omega) as ⟨e1, hb⟩
       rw [hi1] at hb
@@ -1008,11 +1008,11 @@ theorem fft.spec (e : Elements) (skew : SkewT) (pos size trunc delta : Std.Usize
     (hsize : size.val = 2 ^ k) (htr : trunc.val ≤ size.val)
     (hlen : pos.val + size.val ≤ e.data.val.length) (hdel : size.val ∣ delta.val)
     (hbound : delta.val + size.val ≤ 65536) :
-    engine.transform.fft QInst e skew pos size trunc delta ⦃ o => Same e o ∧
+    formal.environment.model.transform.fft QInst e skew pos size trunc delta ⦃ o => Same e o ∧
       (∀ i, (i < pos.val ∨ pos.val + size.val ≤ i) → g o i = g e i) ∧
       ∀ t < trunc.val,
         g o (pos.val + t) = novEval (blk e pos.val) size.val (delta.val + t) ⦄ := by
-  unfold engine.transform.fft engine.transform.fft_passes
+  unfold formal.environment.model.transform.fft formal.environment.model.transform.fft_passes
   have hnb := numBits_ge
   step as ⟨dist, hdist, _⟩
   have hd : dist.val = 2 ^ k / 4 := by rw [hdist, Nat.shiftRight_eq_div_pow, hsize]
@@ -1030,7 +1030,7 @@ theorem fft.spec (e : Elements) (skew : SkewT) (pos size trunc delta : Std.Usize
       rw [h]
       rfl
     rw [h2] at hb1 hdn hdd
-    unfold engine.transform.fft_last_layer
+    unfold formal.environment.model.transform.fft_last_layer
     step with fft_last_layer_loop.spec e1 skew pos trunc delta 0#usize
       (fun u => novEval (blk e pos.val) size.val (delta.val + u)) size.val (hs1.tables ht)
       (by rw [hs1.2.2]; exact hs) hdn hdd hbound (by rw [hs1.1]; exact hlen) htr (by simp)
@@ -1211,13 +1211,13 @@ theorem ifft_passes_loop0_loop0.spec (e : Elements) (skew : SkewT)
     (hB : ∀ ρ, 2 ^ m ∣ ρ → r.val ≤ ρ → ρ < n → Blk V delta.val pos.val (2 ^ m) e ρ)
     (hZ : ∀ ρ, 4 * 2 ^ m ∣ ρ → trunc.val ≤ ρ → ρ < n →
       ZeroBlk pos.val (4 * 2 ^ m) e ρ) :
-    engine.transform.ifft_passes_loop0_loop0 QInst e skew pos trunc delta dist dist4 r ⦃ o =>
+    formal.environment.model.transform.ifft_passes_loop0_loop0 QInst e skew pos trunc delta dist dist4 r ⦃ o =>
       Same e o ∧
       (∀ ρ, 4 * 2 ^ m ∣ ρ → ρ < n → Blk V delta.val pos.val (4 * 2 ^ m) o ρ) ∧
       (∀ ρ, 4 * 2 ^ m ∣ ρ → trunc.val ≤ ρ → ρ < n →
         ZeroBlk pos.val (4 * 2 ^ m) o ρ) ∧
       ∀ k, (k < pos.val + r.val ∨ pos.val + n ≤ k) → g o k = g e k ⦄ := by
-  unfold engine.transform.ifft_passes_loop0_loop0
+  unfold formal.environment.model.transform.ifft_passes_loop0_loop0
   have e2 : 2 ^ (m + 1) = 2 * 2 ^ m := by rw [pow_succ]; ring
   have e4 : 2 ^ (m + 2) = 4 * 2 ^ m := by rw [pow_succ, pow_succ]; ring
   have hdpos : 0 < 2 ^ m := by positivity
@@ -1315,12 +1315,12 @@ theorem ifft_passes_loop0.spec (e : Elements) (skew : SkewT)
     (hinv : ∀ ρ, 2 ^ m ∣ ρ → ρ < size.val → Blk V delta.val pos.val (2 ^ m) e ρ)
     (hZ : ∀ ρ, 2 ^ m ∣ ρ → trunc.val ≤ ρ → ρ < size.val →
       ZeroBlk pos.val (2 ^ m) e ρ) :
-    engine.transform.ifft_passes_loop0 QInst e skew pos size trunc delta dist dist4 ⦃ res =>
+    formal.environment.model.transform.ifft_passes_loop0 QInst e skew pos size trunc delta dist dist4 ⦃ res =>
       Same e res.2 ∧
       (∃ m', m' ≤ k ∧ k ≤ m' + 1 ∧ res.1.val = 2 ^ m' ∧
         ∀ ρ, 2 ^ m' ∣ ρ → ρ < size.val → Blk V delta.val pos.val (2 ^ m') res.2 ρ) ∧
       ∀ i, (i < pos.val ∨ pos.val + size.val ≤ i) → g res.2 i = g e i ⦄ := by
-  unfold engine.transform.ifft_passes_loop0
+  unfold formal.environment.model.transform.ifft_passes_loop0
   have hnb := numBits_ge
   have hsz := usize_size_ge
   have e4 : 2 ^ (m + 2) = 4 * 2 ^ m := by rw [pow_succ, pow_succ]; ring
@@ -1425,9 +1425,9 @@ theorem xor_within.spec (e : Elements) (x y count : Std.Usize)
     XInst.xor_within e x y count ⦃ o => Same e o ∧
       (∀ j < count.val, g o (x.val + j) = g e (x.val + j) + g e (y.val + j)) ∧
       ∀ k, (k < x.val ∨ x.val + count.val ≤ k) → g o k = g e k ⦄ := by
-  show Commonware_cryptographyReed_solomonEngineTransformShardXor.xor_within
+  show Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformShardXor.xor_within
     e x y count ⦃ _ ⦄
-  unfold Commonware_cryptographyReed_solomonEngineTransformShardXor.xor_within
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformShardXor.xor_within
   simp only [alloc.vec.Vec.deref_mut, lift]
   step with xor_range_loop.spec e.data.slice x y count 0#usize (by simp) hxy hx
     as ⟨r, hlen, hv, hf⟩
@@ -1436,14 +1436,14 @@ theorem xor_within.spec (e : Elements) (x y count : Std.Usize)
 theorem ifft_last_layer_loop.spec (e : Elements) (pos dist : Std.Usize) (l : Std.U16)
     (i : Std.Usize) (ht : TableSpec e.exp e.log) (hd : 0 < dist.val) (hi : i.val ≤ dist.val)
     (hb : pos.val + 2 * dist.val ≤ e.data.val.length) :
-    engine.transform.ifft_last_layer_loop BInst e pos dist l i ⦃ o => Same e o ∧
+    formal.environment.model.transform.ifft_last_layer_loop BInst e pos dist l i ⦃ o => Same e o ∧
       (∀ j, i.val ≤ j → j < dist.val →
         g o (pos.val + j + dist.val) = g e (pos.val + j + dist.val) + g e (pos.val + j) ∧
         g o (pos.val + j) = g e (pos.val + j) + gx l.val * g o (pos.val + j + dist.val)) ∧
       ∀ k, (∀ j, i.val ≤ j → j < dist.val →
           k ≠ pos.val + j ∧ k ≠ pos.val + j + dist.val) →
         g o k = g e k ⦄ := by
-  unfold engine.transform.ifft_last_layer_loop
+  unfold formal.environment.model.transform.ifft_last_layer_loop
   split
   · have hlt : i.val < dist.val := by scalar_tac
     step as ⟨i1, hi1⟩
@@ -1479,10 +1479,10 @@ theorem ifft_last_layer.spec (e : Elements) (skew : SkewT) (pos dist delta : Std
     (hbound : delta.val + 2 * 2 ^ m ≤ 65536)
     (hlen : pos.val + 2 * 2 ^ m ≤ e.data.val.length)
     (h0 : Blk V delta.val pos.val (2 ^ m) e 0) (h1 : Blk V delta.val pos.val (2 ^ m) e (2 ^ m)) :
-    engine.transform.ifft_last_layer BInst XInst e skew pos dist delta ⦃ o => Same e o ∧
+    formal.environment.model.transform.ifft_last_layer BInst XInst e skew pos dist delta ⦃ o => Same e o ∧
       Blk V delta.val pos.val (2 * 2 ^ m) o 0 ∧
       ∀ k, (k < pos.val ∨ pos.val + 2 * 2 ^ m ≤ k) → g o k = g e k ⦄ := by
-  unfold engine.transform.ifft_last_layer
+  unfold formal.environment.model.transform.ifft_last_layer
   have e2 : 2 ^ (m + 1) = 2 * 2 ^ m := by rw [pow_succ]; ring
   have hdpos : 0 < 2 ^ m := by positivity
   step as ⟨i, hi⟩
@@ -1566,11 +1566,11 @@ theorem ifft.spec (e : Elements) (skew : SkewT) (pos size trunc delta : Std.Usiz
     (hlen : pos.val + size.val ≤ e.data.val.length) (hdel : size.val ∣ delta.val)
     (hbound : delta.val + size.val ≤ 65536)
     (hz : ∀ t, trunc.val ≤ t → t < size.val → g e (pos.val + t) = 0) :
-    engine.transform.ifft QInst XInst e skew pos size trunc delta ⦃ o => Same e o ∧
+    formal.environment.model.transform.ifft QInst XInst e skew pos size trunc delta ⦃ o => Same e o ∧
       (∀ i, (i < pos.val ∨ pos.val + size.val ≤ i) → g o i = g e i) ∧
       ∀ t < size.val,
         novEval (blk o pos.val) size.val (delta.val + t) = g e (pos.val + t) ⦄ := by
-  unfold engine.transform.ifft
+  unfold formal.environment.model.transform.ifft
   step with ifft_passes_loop0.spec e skew pos size trunc delta 1#usize 4#usize
     (fun u => g e (pos.val + u)) k 0 (k + 1) ht hs hk hsize (by omega) (by omega) (by simp)
     (by simp) hdel hbound hlen htr hz

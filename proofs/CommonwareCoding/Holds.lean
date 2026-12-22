@@ -7,6 +7,7 @@ import CommonwareCoding.AllOrNothing
 import CommonwareCoding.Unique
 import CommonwareCoding.Rejections
 import CommonwareCoding.CheckBinds
+import CommonwareCoding.CheckMatches
 import CommonwareCoding.Order
 
 /-! # The theorems that `#check_claims` requires
@@ -50,5 +51,8 @@ theorem decode_ignores_order.holds : claim% decode_ignores_order := by
 
 theorem decode_rejects_duplicates.holds : claim% decode_rejects_duplicates := by
   intros; simp only [← LawfulCheck.exists_ok_iff_spec] at *; apply rejections.decode_rejects_duplicates_true <;> assumption
+
+theorem check_matches_rules.holds : claim% check_matches_rules := by
+  intros; simp only [← LawfulCheck.exists_ok_iff_spec] at *; apply checkmatches.check_matches_rules_true <;> assumption
 
 end commonware_coding.reed_solomon.formal.claims

@@ -115,15 +115,15 @@ theorem decode_complete (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val <
     (hfit : total.val * sl ≤ Usize.max / 2) (d : alloc.vec.Vec Std.U8)
     (henc : Encodes w min.val sl d.val)
     (hroot : ∀ s : Slice Digest, s.val = w.map (hs f) → rt (bd s) = root) :
-    rules.decode (MB hi ci) model total min root chunks ⦃ r => r = .Ok d ⦄ := by
+    environment.rules.decode (MB hi ci) model total min root chunks ⦃ r => r = .Ok d ⦄ := by
   have hdig : ∀ c ∈ chunks.val, c.digest = hs f c.shard := fun c hc => (hch c hc).2.2.2
   have hcw : ∀ c ∈ chunks.val, c.shard.length = sl := by
     intro c hc
     have := (hch c hc).2.2.1
     exact hwid _ (List.mem_of_getElem? this)
   have hne : 0 < chunks.val.length := by simp only [Slice.length] at hcnt; omega
-  unfold rules.decode
-  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
+  unfold environment.rules.decode
+  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
     max_data_eq]
   step*
   all_goals have hslen : s.len.val = sl := (by have h1 := hcw c (by rw [c_post]; apply List.getElem_mem); rw [s_post]; simp only [alloc.vec.Vec.length] at h1; simp [h1])

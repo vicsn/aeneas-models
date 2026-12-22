@@ -28,7 +28,7 @@ variable {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Has
 the commitment holds there unless its opening fails, and its shard is the codeword's shard if the
 digests agree. -/
 def Holds (root : Digest) (committed : Bool) (shards : List Shard) (digests : List Digest)
-    (chunk : rules.Chunk Shard P) : Prop :=
+    (chunk : environment.rules.Chunk Shard P) : Prop :=
   ∀ (h1 : chunk.index.val < shards.length) (h2 : chunk.index.val < digests.length),
     (hs f chunk.shard ≠ digests[chunk.index.val] →
       ¬ (committed = true ∧ ∀ x : Std.U32, x.val = chunk.index.val →
@@ -37,7 +37,7 @@ def Holds (root : Digest) (committed : Bool) (shards : List Shard) (digests : Li
 
 include hf hvf in
 theorem breaks_spec (root : Digest) (committed : Bool) (shards : Slice Shard)
-    (digests : Slice Digest) (chunk : rules.Chunk Shard P) :
+    (digests : Slice Digest) (chunk : environment.rules.Chunk Shard P) :
     formal.claims.terms.breaks hi ci model root committed shards digests chunk ⦃ r =>
       r = false → Holds f vf root committed shards.val digests.val chunk ⦄ := by
   unfold formal.claims.terms.breaks
@@ -91,7 +91,7 @@ theorem breaks_spec (root : Digest) (committed : Bool) (shards : Slice Shard)
         simp only [← hiv]; rw [hr, v_post]
 
 include hf hvf in
-theorem binding_loop_spec (root : Digest) (chunks : Slice (rules.Chunk Shard P))
+theorem binding_loop_spec (root : Digest) (chunks : Slice (environment.rules.Chunk Shard P))
     (shards : alloc.vec.Vec Shard) (digests : alloc.vec.Vec Digest) (committed : Bool)
     (i : Std.Usize) :
     formal.claims.terms.binding_broken_loop hi ci model.words model.hasher model.commitment root
@@ -122,7 +122,7 @@ theorem binding_spec (bd : Slice Digest → T) (hbd : ∀ s, ci.build model.comm
     (pv : T → Std.U32 → Option P) (hpv : ∀ t i, ci.prove model.commitment t i = ok (pv t i))
     (total min : Std.U16) (hval : 0 < min.val ∧ min.val < total.val)
     (hmds : MDS (table model) total.val min.val) (root : Digest) (d : alloc.vec.Vec Std.U8)
-    (chunks : Slice (rules.Chunk Shard P)) (w : List Shard) (hw : w ∈ table model)
+    (chunks : Slice (environment.rules.Chunk Shard P)) (w : List Shard) (hw : w ∈ table model)
     (hwf : WF w total.val) (sl : Nat) (hsl : sl ≤ 4294967295)
     (hfit : total.val * sl ≤ Usize.max / 2) (henc : Encodes w min.val sl d.val)
     (hroot : ∀ s : Slice Digest, s.val = w.map (hs f) → rt (bd s) = root) :

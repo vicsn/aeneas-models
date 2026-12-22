@@ -224,7 +224,7 @@ theorem collide_with_true (pv : T → Std.U32 → Option P)
 
 theorem checkP_digest {P : Type _} (lv : P → Std.U32) (vf : P → Std.U32 → Digest → Digest → Bool)
     (total : Std.U16) (commitment : Digest) (index : Std.U16) (shard : Shard) (sidx : Std.U16)
-    (proof : P) (c : rules.Checked Digest Shard)
+    (proof : P) (c : environment.rules.Checked Digest Shard)
     (h : checkP f lv vf total commitment index shard sidx proof = .Ok c) :
     c.digest = hs f c.shard ∧ c.root = commitment ∧ c.shard = shard ∧ c.index = index := by
   unfold checkP at h
@@ -237,7 +237,7 @@ theorem open_at_loop_spec (lv : P → Std.U32) (hlv : ∀ p, ci.leaves model.com
     (hvf : ∀ p i d r, ci.verify model.commitment p i d r = ok (vf p i d r))
     (pv : T → Std.U32 → Option P) (hpv : ∀ t i, ci.prove model.commitment t i = ok (pv t i))
     (total : Std.U16) (tree : T) (root : Digest) (values : Slice Shard) (indices : Slice Std.U16)
-    (checked : alloc.vec.Vec (rules.Checked Digest Shard))
+    (checked : alloc.vec.Vec (environment.rules.Checked Digest Shard))
     (hck : ∀ c ∈ checked.val, c.digest = hs f c.shard) (i : Std.Usize)
     (hcl : checked.val.length ≤ i.val) :
     formal.environment.harness.open_at_loop hi ci model total tree root values indices checked i ⦃ r =>
@@ -270,7 +270,7 @@ theorem encode_decoded (pv : T → Std.U32 → Option P)
     (w : List Shard) (hw : w ∈ table model) (hwf : WF w total.val)
     (sl : Nat) (hsl : sl ≤ 4294967295) (hfit : total.val * sl ≤ Usize.max / 2)
     (henc : Encodes w min.val sl d.val) :
-    rules.encode (MB hi ci) SP model total min (alloc.vec.Vec.deref d) ⦃ r =>
+    environment.rules.encode (MB hi ci) SP model total min (alloc.vec.Vec.deref d) ⦃ r =>
       r = .Err .InvalidProof ∨ ∃ c chunks, r = .Ok (c, chunks) ∧
         chunks.val.map (fun x => x.shard) = w ∧
         ∀ s : Slice Digest, s.val = w.map (hs f) → c = rt (bd s) ⦄ := by
@@ -324,7 +324,7 @@ attribute [local step] mds_spec
 
 theorem checked_digests {P : Type _} (f : Slice Std.U8 → Digest) (lv : P → Std.U32)
     (vf : P → Std.U32 → Digest → Digest → Bool) (total : Std.U16) (root : Digest)
-    (chunks : Slice (rules.Chunk Shard P)) (cs : alloc.vec.Vec (rules.Checked Digest Shard))
+    (chunks : Slice (environment.rules.Chunk Shard P)) (cs : alloc.vec.Vec (environment.rules.Checked Digest Shard))
     (hcsl : cs.length = chunks.length)
     (hcs : ∀ i (h1 : i < chunks.length) (h2 : i < cs.length),
       checkP f lv vf total root chunks.val[i].index chunks.val[i].shard chunks.val[i].index

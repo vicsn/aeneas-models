@@ -20,6 +20,7 @@ the real crate on random inputs.
 | Model | Versions | Features | Items |
 |---|---|---|---|
 | [`bytes`](models/bytes) | `>=1.12.1, <2` | `std` (default) | `Bytes`, `BytesMut`, `Buf`, `BufMut` (part) |
+| [`fixedbitset`](models/fixedbitset) | `>=0.5.7, <0.6` | none | `FixedBitSet` (part) |
 | [`num-traits`](models/num-traits) | `>=0.2.19, <0.3` | `std` (default) | `ToPrimitive` for `u32`, `u64` (part) |
 
 > [!IMPORTANT]

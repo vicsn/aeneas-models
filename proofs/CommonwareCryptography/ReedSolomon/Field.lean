@@ -3,9 +3,7 @@ public import CommonwareCryptography.ReedSolomon.Tables
 
 /-! # The field
 
-What `new_exp_log`, `add_mod`, `sub_mod` and `mul` compute, and the claim
-`mul_is_polynomial_mul` of `cryptography/src/reed_solomon/formal/claims.rs`. Checked; nothing here
-is trusted. -/
+What `new_exp_log`, `add_mod`, `sub_mod` and `mul` compute. Checked; nothing here is trusted. -/
 
 namespace commonware_cryptography.reed_solomon.field
 open Aeneas Aeneas.Std LawfulCheck
@@ -14,15 +12,19 @@ open commonware_cryptography.reed_solomon.tables
 @[expose] public section
 
 @[step] theorem tables.spec :
-    engine.tables.new_exp_log ⦃ t => TableSpec t.exp t.log ⦄ := by
-  unfold engine.tables.new_exp_log
+    formal.environment.model.tables.new_exp_log ⦃ t => TableSpec t.exp t.log ⦄ := by
+  unfold formal.environment.model.tables.new_exp_log
   step as ⟨e, l, h⟩
   exact h
+
+/-- `u32::from(x)` is `x as u32`. -/
+theorem u32_from_eq (x : Std.U16) :
+    core.convert.num.FromU32U16.from x = UScalar.cast .U32 x := rfl
 
 @[step] theorem add_mod.spec (x y : Std.U16) :
     engine.utils.add_mod x y ⦃ r => r.val % 65535 = (x.val + y.val) % 65535 ⦄ := by
   unfold engine.utils.add_mod
-  simp only [engine.GF_BITS]
+  simp only [engine.GF_BITS, u32_from_eq]
   have hnb := numBits_ge
   step*
   have hx : x.val < 65536 := by scalar_tac
@@ -87,23 +89,10 @@ theorem u16_lt (x : Std.U16) : x.val < 65536 := by scalar_tac
       rw [h.log_pw _ hx0 hxlt]
     rw [fmul, ← h1, ofPoly_toPoly _ (u16_lt r)]
 
-theorem mul_is_polynomial_mul_true (input : formal.claims.inputs.MulIsPolynomialMul) :
-    formal.claims.mul_is_polynomial_mul input = RustM.ok true := by
-  obtain ⟨a, log_m⟩ := input
-  apply ok_true
-  unfold formal.claims.mul_is_polynomial_mul
-  simp only []
-  step*
-  simp only [decide_eq_true_eq]
-  apply UScalar.eq_of_val_eq
-  have hi : i.val = log_m.val := by rw [i_post]; simp
-  rw [i1_post, product_post, toPoly_fmul, i4_post, i2_post, i3_post, m_post, get_eq, hi,
-    tables_post.exp_pw _ (u16_lt _), pmul_pw _ _ (toPoly_lt _)]
-
 @[step] theorem sub_mod.spec (x y : Std.U16) :
     engine.utils.sub_mod x y ⦃ r => (r.val + y.val) % 65535 = x.val % 65535 ⦄ := by
   unfold engine.utils.sub_mod
-  simp only [engine.GF_BITS]
+  simp only [engine.GF_BITS, u32_from_eq]
   have hnb := numBits_ge
   step*
   have hx := u16_lt x

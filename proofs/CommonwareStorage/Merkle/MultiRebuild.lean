@@ -5,7 +5,7 @@ public import CommonwareStorage.Merkle.MultiSort
 /-! # Rebuilding the peaks of a multi-proof
 
 Pure models of `rebuild_multi`, `child`, `multi_peaks`, `multi_list` and `multi_root` in
-`storage/src/merkle/proof/multi.rs`, and the specs that the extracted functions compute them.
+`storage/src/merkle/formal/environment/proof/multi.rs`, and the specs that the extracted functions compute them.
 Checked; nothing here is trusted.
 -/
 

@@ -8,7 +8,7 @@ public import CommonwareStorage.Merkle.MultiBridge
 
 /-! # The public surface the claims call
 
-Specs of production's `FamilyNodes`, `multi_proof_positions`, `Proof::multi_inputs`,
+Specs of the model's `FamilyNodes` and `multi_inputs`, of production's `multi_proof_positions`,
 `Proof::verify_range_inclusion` and `Proof::verify_multi_inclusion`
 (`storage/src/merkle/proof.rs`), which the claims `verify_range_binding` and
 `verify_multi_binding` of `storage/src/merkle/formal/claims.rs` call, for implementations of
@@ -796,7 +796,7 @@ when `63 * n + 64` positions fit in memory. -/
   exact multi_proof_positions_loop0.spec ret (v, u) locations val
     (fun it hit => peaks_some_trace ret nodes v l hp val hval it hit) hmax _ iter first rfl
 
-/-- `Proof::multi_inputs` returns at a leaf count at which `FamilyNodes::peaks` lists peaks,
+/-- `multi_inputs` returns at a leaf count at which `FamilyNodes::peaks` lists peaks,
 when `63 * n + 64` positions fit in memory. -/
 @[step] theorem multi_inputs.spec {DI : commonware_cryptography.Digest D}
     {AE : core.convert.AsRef E (Slice Std.U8)} (ae : ∀ e, ∃ s, AE.as_ref e = ok s)

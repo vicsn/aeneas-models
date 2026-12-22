@@ -3,7 +3,7 @@ public import CommonwareCryptography.Sake.Hashed
 
 /-! # What the steps compute under any key exchange
 
-What the production steps of `cryptography/src/handshake/sake/formal.environment.rules.rs` compute on the hashed
+What the model steps of `cryptography/src/handshake/sake/formal/environment/rules.rs` compute on the hashed
 instance when the key exchange is any `Exchange` whose functions return, as the claims about
 signatures and versions take it. Nothing is known of the keys and secrets it returns. Checked;
 nothing here is trusted. -/

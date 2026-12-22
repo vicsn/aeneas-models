@@ -5,7 +5,7 @@ public import CommonwareCryptography.ReedSolomon.ErasureLocator
 
 /-! # The low-rate encoder
 
-Production's `encode_low` (`rate/schedule.rs`), run on one element per shard, evaluates the
+The model's `encode_low` (`formal/environment/model/schedule.rs`), run on one element per shard, evaluates the
 codeword polynomial: the polynomial of degree below the chunk size through the originals at the
 points `0..original_count` and through zero up to the chunk size. Recovery element `i` is its
 value at the point `chunk_size + i`. Proves the claims
@@ -35,9 +35,9 @@ theorem copy_chunks_loop.spec (e : Work) (c rc cs : Std.Usize) (a : Nat → GF) 
     (hQ1 : rc.val ≤ Q * c.val) (hQ2 : Q * c.val < rc.val + c.val)
     (hlen : Q * c.val ≤ e.elements.data.val.length)
     (hinv : ∀ p < cs.val, gw e p = a (p % c.val)) :
-    rate.schedule.encode_low_copy_chunks_loop WInst e c rc cs ⦃ o => SameW e o ∧
+    formal.environment.model.schedule.encode_low_copy_chunks_loop WInst e c rc cs ⦃ o => SameW e o ∧
       ∀ p < Q * c.val, gw o p = a (p % c.val) ⦄ := by
-  unfold rate.schedule.encode_low_copy_chunks_loop
+  unfold formal.environment.model.schedule.encode_low_copy_chunks_loop
   have hsucc : (q + 1) * c.val = q * c.val + c.val := Nat.succ_mul q c.val
   have hcq : c.val ≤ q * c.val := Nat.le_mul_of_pos_left _ hq
   split
@@ -74,12 +74,12 @@ theorem full_chunks_loop.spec (e : Work) (c rc cs : Std.Usize) (a : Nat → GF) 
     (hb : rc.val + c.val ≤ 65536) (hle : cs.val ≤ rc.val)
     (hdone : ∀ p < cs.val, gw e p = novEval a c.val (c.val + p))
     (hrest : ∀ p, cs.val ≤ p → p < Q * c.val → gw e p = a (p % c.val)) :
-    rate.schedule.encode_low_full_chunks_loop WInst e c rc cs ⦃ res =>
+    formal.environment.model.schedule.encode_low_full_chunks_loop WInst e c rc cs ⦃ res =>
       SameW e res.2 ∧ c.val ∣ res.1.val ∧ res.1.val ≤ rc.val ∧
       rc.val < res.1.val + c.val ∧
       (∀ p < res.1.val, gw res.2 p = novEval a c.val (c.val + p)) ∧
       ∀ p, res.1.val ≤ p → p < Q * c.val → gw res.2 p = a (p % c.val) ⦄ := by
-  unfold rate.schedule.encode_low_full_chunks_loop
+  unfold formal.environment.model.schedule.encode_low_full_chunks_loop
   have hsucc : (q + 1) * c.val = q * c.val + c.val := Nat.succ_mul q c.val
   have hcpos : 0 < c.val := by rw [hc]; exact Nat.two_pow_pos k
   step as ⟨i, hi⟩
@@ -119,10 +119,10 @@ theorem encode_low.spec (e : Work) (oc rc : Std.Usize) (Q : Nat) (hg : Good e)
     (hrc : 1 ≤ rc.val) (hsup : np2 oc.val + rc.val ≤ 65536)
     (hQ1 : rc.val ≤ Q * np2 oc.val) (hQ2 : Q * np2 oc.val < rc.val + np2 oc.val)
     (hlen : Q * np2 oc.val ≤ e.elements.data.val.length) :
-    rate.schedule.encode_low WInst e oc rc ⦃ o => SameW e o ∧ ∃ a : Nat → GF,
+    formal.environment.model.schedule.encode_low WInst e oc rc ⦃ o => SameW e o ∧ ∃ a : Nat → GF,
       (∀ t < np2 oc.val, novEval a (np2 oc.val) t = if t < oc.val then gw e t else 0) ∧
       ∀ i < rc.val, gw o i = novEval a (np2 oc.val) (np2 oc.val + i) ⦄ := by
-  unfold rate.schedule.encode_low
+  unfold formal.environment.model.schedule.encode_low
   have hle := le_np2 oc.val
   have hpos := np2_pos oc.val
   have hk : np2 oc.val = 2 ^ Nat.clog 2 oc.val := rfl
@@ -238,10 +238,10 @@ theorem codeword_exists (v : Nat → GF) (oc c : Nat) (hc : c ≤ 65536) :
 
 /-- Production's `low_supports` accepts counts with a chunk size. -/
 theorem low_supports.spec (oc rc : Std.Usize) :
-    rate.schedule.low_supports oc rc ⦃ b => b = true →
+    formal.environment.model.schedule.low_supports oc rc ⦃ b => b = true →
       ∃ c : Std.Usize, 1 ≤ oc.val ∧ 1 ≤ rc.val ∧ c.val = np2 oc.val ∧
         c.val + rc.val ≤ 65536 ⦄ := by
-  unfold rate.schedule.low_supports
+  unfold formal.environment.model.schedule.low_supports
   simp only [engine.GF_ORDER]
   split
   · split
@@ -263,16 +263,16 @@ theorem low_supports.spec (oc rc : Std.Usize) :
 
 /-- The chunk size of supported counts. -/
 theorem chunk_size.spec (oc c : Std.Usize) (hc : c.val = np2 oc.val) (h : c.val ≤ 65536) :
-    rate.schedule.next_power_of_two oc ⦃ r => c = r ⦄ := by
+    formal.environment.model.schedule.next_power_of_two oc ⦃ r => c = r ⦄ := by
   have := le_np2 oc.val
   step with next_power_of_two.spec oc (by omega) as ⟨r, hr⟩
   exact UScalar.eq_of_val_eq (by rw [hr, hc])
 
 theorem next_multiple_of.spec (rc c : Std.Usize) (hc : 0 < c.val)
     (hb : rc.val + c.val ≤ 65536) :
-    rate.schedule.next_multiple_of rc c ⦃ r => ∃ Q,
+    formal.environment.model.schedule.next_multiple_of rc c ⦃ r => ∃ Q,
       r.val = Q * c.val ∧ rc.val ≤ Q * c.val ∧ Q * c.val < rc.val + c.val ⦄ := by
-  unfold rate.schedule.next_multiple_of
+  unfold formal.environment.model.schedule.next_multiple_of
   have hdm := Nat.div_add_mod rc.val c.val
   have hml := Nat.mod_lt rc.val hc
   step as ⟨last, hlast⟩
@@ -289,9 +289,9 @@ theorem next_multiple_of.spec (rc c : Std.Usize) (hc : 0 < c.val)
 /-- The number of shards of the encoder's work buffer is a number of whole chunks. -/
 theorem low_encoder_work_count.spec (oc rc c : Std.Usize) (hc : c.val = np2 oc.val)
     (hb : rc.val + c.val ≤ 65536) :
-    rate.schedule.low_encoder_work_count oc rc ⦃ r => ∃ Q,
+    formal.environment.model.schedule.low_encoder_work_count oc rc ⦃ r => ∃ Q,
       r.val = Q * c.val ∧ rc.val ≤ Q * c.val ∧ Q * c.val < rc.val + c.val ⦄ := by
-  unfold rate.schedule.low_encoder_work_count
+  unfold formal.environment.model.schedule.low_encoder_work_count
   step with chunk_size.spec oc c hc (by omega) as ⟨r, hr⟩
   subst hr
   exact next_multiple_of.spec rc c (by rw [hc]; exact np2_pos _) hb

@@ -22,9 +22,9 @@ abbrev Digest := Aeneas.Std.Array Std.U8 32#usize
 /-- A shard of the model. -/
 abbrev Shard := alloc.vec.Vec Std.U8
 
-/-- The model's instance of production's `Backend`. -/
+/-- The model's instance of the rules' `Backend`. -/
 abbrev MB {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest) (ci : formal.environment.model.Commitment C T P) :=
-  formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof
+  formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof
     hi ci
 
 /-- The model's payload instance, a byte slice. -/
@@ -81,23 +81,23 @@ theorem array_eq_ok (a b : Digest) :
 theorem same_ok {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest) (ci : formal.environment.model.Commitment C T P)
     (model : formal.environment.model.Model H C) (a b : Digest) :
     (MB hi ci).same model a b = ok (decide (a = b)) := by
-  simp only [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof,
-    formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.same,
+  simp only [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof,
+    formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.same,
     array_eq_ok]
 
 @[step] theorem same_spec {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest)
     (ci : formal.environment.model.Commitment C T P) (model : formal.environment.model.Model H C) (a b : Digest) :
-    formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.same
+    formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.same
       hi ci model a b ⦃ r => r = decide (a = b) ⦄ := by
   have := same_ok hi ci model a b
-  simp only [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof] at this
+  simp only [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof] at this
   rw [this]; simp
 
 @[step] theorem bytes_spec {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest)
     (ci : formal.environment.model.Commitment C T P) (model : formal.environment.model.Model H C) (s : Shard) :
-    formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.bytes
+    formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.bytes
       hi ci model s ⦃ r => r = alloc.vec.Vec.deref s ⦄ := by
-  simp [formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.bytes]
+  simp [formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.bytes]
 
 @[step] theorem vec_clone_spec (v : alloc.vec.Vec Std.U8) :
     alloc.vec.CloneVec.clone core.clone.CloneU8 v ⦃ r => r = v ⦄ := by

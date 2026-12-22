@@ -1512,9 +1512,9 @@ theorem zip_next_some {α β : Type _} (xs : Slice α) (ys : Slice β) (i : Nat)
     (h' : i < ys.val.length) :
     core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
       (core.iter.traits.iterator.IteratorSliceIter α) (core.iter.traits.iterator.IteratorSliceIter β)
-      { fst := { slice := xs, i }, snd := { slice := ys, i } } =
+      { a := { slice := xs, i }, b := { slice := ys, i }, index := 0#usize, len := 0#usize } =
       ok (some (xs.val[i], ys.val[i]),
-        { fst := { slice := xs, i := i + 1 }, snd := { slice := ys, i := i + 1 } }) := by
+        { a := { slice := xs, i := i + 1 }, b := { slice := ys, i := i + 1 }, index := 0#usize, len := 0#usize }) := by
   have h1 : i < xs.len.val := by simpa using h
   have h2 : i < ys.len.val := by simpa using h'
   simp only [core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next,
@@ -1526,7 +1526,7 @@ theorem zip_next_none {α β : Type _} (xs : Slice α) (ys : Slice β) (i : Nat)
     (h : ¬i < xs.val.length) :
     ∃ z, core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
       (core.iter.traits.iterator.IteratorSliceIter α) (core.iter.traits.iterator.IteratorSliceIter β)
-      { fst := { slice := xs, i }, snd := { slice := ys, i } } = ok (none, z) := by
+      { a := { slice := xs, i }, b := { slice := ys, i }, index := 0#usize, len := 0#usize } = ok (none, z) := by
   have h1 : ¬i < xs.len.val := by simpa using h
   simp only [core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next,
     core.slice.iter.IteratorSliceIter.next, h1, Aeneas.dite_false, Std.bind_ok, uncurry_apply_pair]
@@ -1543,7 +1543,7 @@ theorem loop0_eq (xs : Slice (merkle.proof.Subtree F)) (ys : Slice D)
     ys.val.length - i = m → Holds a k l → l.length + m ≤ 64 → (∀ x, back x = x) →
     (∀ x, back1 x = x) →
     ∃ a' k' b b1 b2, merkle.proof.Proof.reconstruct_root_inner_loop0 FI DI HI LB IInst EInst
-        { fst := { slice := xs, i }, snd := { slice := ys, i } } back back1 back2 none a k =
+        { a := { slice := xs, i }, b := { slice := ys, i }, index := 0#usize, len := 0#usize } back back1 back2 none a k =
           ok (none, a', k', b, b1, b2) ∧
       Holds a' k' (l ++ ys.val.drop i) ∧ (∀ x, b x = x) ∧ (∀ x, b1 x = x) := by
   intro m
@@ -1578,7 +1578,7 @@ theorem loop2_eq (xs : Slice (merkle.proof.Subtree F)) (ys : Slice D)
     ys.val.length - i = m → Holds a k l → l.length + m ≤ 64 → (∀ x, back x = x) →
     (∀ x, back1 x = x) →
     ∃ a' k' b b1 b2, merkle.proof.Proof.reconstruct_root_inner_loop2 FI DI HI LB IInst EInst
-        { fst := { slice := xs, i }, snd := { slice := ys, i } } back back1 back2 none a k =
+        { a := { slice := xs, i }, b := { slice := ys, i }, index := 0#usize, len := 0#usize } back back1 back2 none a k =
           ok (none, a', k', b, b1, b2) ∧
       Holds a' k' (l ++ ys.val.drop i) ∧ (∀ x, b x = x) ∧ (∀ x, b1 x = x) := by
   intro m
@@ -1613,7 +1613,7 @@ theorem loop1_loop0_eq (xs : Slice (merkle.position.Position F)) (ys : Slice D)
     ys.val.length - i = m → Holds a k l → l.length + m ≤ 64 → (∀ x, back x = x) →
     (∀ x, back1 x = x) →
     ∃ a' k' b b1 b2, merkle.proof.Proof.reconstruct_root_inner_loop1_loop0 FI DI HI LB IInst EInst
-        { fst := { slice := xs, i }, snd := { slice := ys, i } } back back1 back2 none a k =
+        { a := { slice := xs, i }, b := { slice := ys, i }, index := 0#usize, len := 0#usize } back back1 back2 none a k =
           ok (none, a', k', b, b1, b2) ∧
       Holds a' k' (l ++ ys.val.drop i) ∧ (∀ x, b x = x) ∧ (∀ x, b1 x = x) := by
   intro m
@@ -1648,7 +1648,7 @@ theorem loop3_loop0_eq (xs : Slice (merkle.position.Position F)) (ys : Slice D)
     ys.val.length - i = m → Holds a k l → l.length + m ≤ 64 → (∀ x, back x = x) →
     (∀ x, back1 x = x) →
     ∃ a' k' b b1 b2, merkle.proof.Proof.reconstruct_root_inner_loop3_loop0 FI DI HI LB IInst EInst
-        { fst := { slice := xs, i }, snd := { slice := ys, i } } back back1 back2 none a k =
+        { a := { slice := xs, i }, b := { slice := ys, i }, index := 0#usize, len := 0#usize } back back1 back2 none a k =
           ok (none, a', k', b, b1, b2) ∧
       Holds a' k' (l ++ ys.val.drop i) ∧ (∀ x, b x = x) ∧ (∀ x, b1 x = x) := by
   intro m
@@ -1696,19 +1696,11 @@ theorem zip_eq {α β : Type _} (i : core.slice.iter.Iter α) (s : Slice β) :
     core.iter.traits.iterator.Iterator.zip.trait_default
       (core.iter.traits.iterator.IteratorSliceIter α)
       (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter β) i s =
-      ok { fst := i, snd := { slice := s, i := 0 } } := by
-  have hs : (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter β).into_iter s =
+      ok { a := i, b := { slice := s, i := 0 }, index := 0#usize, len := 0#usize } := by
+  have hs : SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter s =
       ok { slice := s, i := 0 } := rfl
-  obtain ⟨z, hz, o, ho, h1, h2⟩ := spec_exists
-    (core.iter.traits.iterator.Iterator.zip.trait_default.spec
-      (core.iter.traits.iterator.IteratorSliceIter α)
-      (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter β) i s ⟨_, hs⟩)
-  rw [hz]
-  have ho' := hs.symm.trans ho
-  simp only [ok.injEq] at ho'
-  obtain ⟨z1, z2⟩ := z
-  simp only at h1 h2
-  rw [h1, h2, ← ho']
+  simp only [core.iter.traits.iterator.Iterator.zip.trait_default,
+    core.iter.traits.iterator.Iterator.zip.default, hs, Std.bind_ok]
 
 theorem iter_next_some {α : Type _} (s : Slice α) (i : Nat) (h : i < s.val.length) :
     core.slice.iter.IteratorSliceIter.next { slice := s, i } =

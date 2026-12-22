@@ -61,12 +61,12 @@ include hf hbd hrt in
 theorem decode_sound (total min : Std.U16) (h0 : 0 < min.val) (h1 : min.val < total.val)
     (root : Digest) (chunks : Slice CS)
     (hdig : ∀ c ∈ chunks.val, c.digest = hs f c.shard) :
-    rules.decode (MB hi ci) model total min root chunks ⦃ r => ∀ d, r = .Ok d →
+    environment.rules.decode (MB hi ci) model total min root chunks ⦃ r => ∀ d, r = .Ok d →
       ∃ w ∈ table model, WF w total.val ∧ ∃ sl : Nat, sl ≤ 4294967295 ∧
         total.val * sl ≤ Usize.max / 2 ∧ Encodes w min.val sl d.val ∧
         ∀ s : Slice Digest, s.val = w.map (hs f) → rt (bd s) = root ⦄ := by
-  unfold rules.decode
-  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
+  unfold environment.rules.decode
+  simp only [formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.supports,
     max_data_eq]
   step*
   · have hr : r = .Ok val := by

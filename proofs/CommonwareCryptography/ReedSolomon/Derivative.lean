@@ -4,7 +4,7 @@ public import CommonwareCryptography.ReedSolomon.Scalar
 
 /-! # The schedule of the formal derivative
 
-Production's `formal_derivative` (`engine/transform.rs`), run on one element per shard, adds to
+The model's `formal_derivative` (`formal/environment/model/transform.rs`), run on one element per shard, adds to
 every coefficient the coefficients `k + 2^b` over the clear bits `b` of `k`. In the novel basis
 that is the polynomial plus its derivative, so at a root of the polynomial it is the derivative.
 The decoders of `EncodeLow.lean` and `DecodeHigh.lean` use `formal_derivative.spec`. Checked;
@@ -269,8 +269,8 @@ theorem lel_set (l : List Std.U16) (i k : Nat) (x : Std.U16) (hi : i < l.length)
     simp [h, h']
 
 /-- The model's `ShardXor`. -/
-abbrev Inst : engine.transform.ShardXor formal.environment.model.elements.Elements :=
-  Commonware_cryptographyReed_solomonEngineTransformShardXor
+abbrev Inst : formal.environment.model.transform.ShardXor formal.environment.model.elements.Elements :=
+  Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformShardXor
 
 /-- What the schedule leaves alone: the tables and the number of shards. -/
 def Frame (e r : formal.environment.model.elements.Elements) : Prop :=
@@ -335,7 +335,7 @@ decreasing_by scalar_decr_tac
 @[step] theorem shard_count.spec (e : formal.environment.model.elements.Elements) :
     Inst.shard_count e ⦃ r => r.val = e.data.val.length ⦄ := by
   dsimp only
-  unfold Commonware_cryptographyReed_solomonEngineTransformShardXor.shard_count
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformShardXor.shard_count
   simp
 
 @[step] theorem xor_within.spec (e : formal.environment.model.elements.Elements) (x y count : Std.Usize)
@@ -344,7 +344,7 @@ decreasing_by scalar_decr_tac
       if x.val ≤ k ∧ k < x.val + count.val
       then lel e.data.val k + lel e.data.val (k - x.val + y.val) else lel e.data.val k ⦄ := by
   dsimp only
-  unfold Commonware_cryptographyReed_solomonEngineTransformShardXor.xor_within
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformShardXor.xor_within
   simp only [formal.environment.model.elements.xor_range, alloc.vec.Vec.deref_mut]
   have hspec := xor_range_loop.spec e.data.slice x y count 0#usize hxy hy (by scalar_tac)
   simp [lift]
@@ -366,7 +366,7 @@ decreasing_by scalar_decr_tac
       else if k = base.val + 2 then lel e.data.val k + lel e.data.val (base.val + 3)
       else lel e.data.val k ⦄ := by
   dsimp only
-  unfold Commonware_cryptographyReed_solomonEngineTransformShardXor.xor_leaf
+  unfold Commonware_cryptographyReed_solomonFormalEnvironmentModelTransformShardXor.xor_leaf
   step as ⟨i, hi⟩
   step as ⟨b, hb⟩
   step as ⟨i1, hi1⟩
@@ -441,8 +441,8 @@ theorem pass_post (c : Nat → GF) (n m t q x cnt i : Nat) (e r : formal.environ
 @[step] theorem derivative_pass.spec (e : formal.environment.model.elements.Elements) (i : Std.Usize) (c : Nat → GF)
     (n m : Nat) (hn : e.data.val.length = n) (hn' : n ≤ 65536) (hi : i.val = m + 1)
     (hin : i.val < n) (h : After c n m e) :
-    engine.transform.derivative_pass Inst e i ⦃ r => Frame e r ∧ After c n (m + 1) r ⦄ := by
-  unfold engine.transform.derivative_pass
+    formal.environment.model.transform.derivative_pass Inst e i ⦃ r => Frame e r ∧ After c n (m + 1) r ⦄ := by
+  unfold formal.environment.model.transform.derivative_pass
   obtain ⟨t, q, htq⟩ := exists_odd_part i.val (by omega)
   have hp := Nat.two_pow_pos t
   have hle : 2 ^ t ≤ i.val := by
@@ -479,12 +479,12 @@ theorem derivative_blocks_loop.spec (e : formal.environment.model.elements.Eleme
     (c : Nat → GF) (n : Nat) (hn : e.data.val.length = n) (hn' : n ≤ 65536)
     (hstop : stop.val % 4 = 0) (hstop' : stop.val ≤ n) (hbase : base.val % 4 = 0)
     (hle : base.val ≤ stop.val) (h : After c n (base.val - 1) e) :
-    engine.transform.derivative_blocks_loop Inst e stop base ⦃ r =>
+    formal.environment.model.transform.derivative_blocks_loop Inst e stop base ⦃ r =>
       Frame e r ∧ After c n (stop.val - 1) r ⦄ := by
-  unfold engine.transform.derivative_blocks_loop
+  unfold formal.environment.model.transform.derivative_blocks_loop
   split
   · have hlt : base.val < stop.val := by scalar_tac
-    have hpass : (if base != 0#usize then engine.transform.derivative_pass Inst e base
+    have hpass : (if base != 0#usize then formal.environment.model.transform.derivative_pass Inst e base
         else Result.ok e) ⦃ r => Frame e r ∧ After c n base.val r ⦄ := by
       split
       · have hne : base.val ≠ 0 := by scalar_tac
@@ -525,9 +525,9 @@ theorem derivative_passes_loop.spec (e : formal.environment.model.elements.Eleme
     (c : Nat → GF) (n : Nat) (hn : e.data.val.length = n) (hn' : n ≤ 65536)
     (hstop : stop.val = n) (hi : 1 ≤ i.val) (hle : i.val ≤ n ∨ n = 0)
     (h : After c n (i.val - 1) e) :
-    engine.transform.derivative_passes_loop Inst e stop i ⦃ r =>
+    formal.environment.model.transform.derivative_passes_loop Inst e stop i ⦃ r =>
       Frame e r ∧ After c n (n - 1) r ⦄ := by
-  unfold engine.transform.derivative_passes_loop
+  unfold formal.environment.model.transform.derivative_passes_loop
   split
   · have hlt : i.val < n := by scalar_tac
     step as ⟨e1, hf1, ha1⟩
@@ -553,21 +553,21 @@ passes below `start`: it leaves every coefficient plus its derivative coefficien
 theorem formal_derivative.spec_from (e : formal.environment.model.elements.Elements) (start : Std.Usize)
     (c : Nat → GF) (n : Nat) (hn : e.data.val.length = n) (hn' : n ≤ 65536)
     (hstart : start.val % 4 = 0) (hle : start.val ≤ n) (h : After c n (start.val - 1) e) :
-    engine.transform.formal_derivative Inst e start ⦃ r =>
+    formal.environment.model.transform.formal_derivative Inst e start ⦃ r =>
       Frame e r ∧ ∀ k < n, lel r.data.val k = c k + derivCoeff c n k ⦄ := by
-  unfold engine.transform.formal_derivative
+  unfold formal.environment.model.transform.formal_derivative
   step as ⟨i, hi⟩
   step as ⟨i1, hi1⟩
   step as ⟨fused, hfused⟩
   have hblocks := derivative_blocks_loop.spec e fused start c n hn hn' (by omega) (by omega)
     hstart (by omega) h
-  simp only [engine.transform.derivative_blocks]
+  simp only [formal.environment.model.transform.derivative_blocks]
   apply WP.spec_bind hblocks
   rintro e1 ⟨hf1, ha1⟩
   have hlen1 : e1.data.val.length = n := by rw [hf1.2.2, hn]
   split
   · have h0 : fused.val = 0 := by scalar_tac
-    unfold engine.transform.derivative_passes
+    unfold formal.environment.model.transform.derivative_passes
     step as ⟨stop, hstop⟩
     rw [h0] at ha1
     refine WP.spec_mono (derivative_passes_loop.spec e1 stop 1#usize c n hlen1 hn' (by omega)
@@ -577,7 +577,7 @@ theorem formal_derivative.spec_from (e : formal.environment.model.elements.Eleme
     intro k hk
     rw [hr2 k hk, partialDeriv_last]
   · have h0 : fused.val ≠ 0 := by scalar_tac
-    unfold engine.transform.derivative_passes
+    unfold formal.environment.model.transform.derivative_passes
     step as ⟨stop, hstop⟩
     refine WP.spec_mono (derivative_passes_loop.spec e1 stop fused c n hlen1 hn' (by omega)
       (by omega) (by omega) ha1) ?_
@@ -593,7 +593,7 @@ def coeffs (e : formal.environment.model.elements.Elements) (k : Nat) : GF := le
 coefficient its coefficient in the derivative. It leaves the tables and the number of shards. -/
 @[step] theorem formal_derivative.spec (e : formal.environment.model.elements.Elements)
     (hn : e.data.val.length ≤ 65536) :
-    engine.transform.formal_derivative Inst e 0#usize ⦃ r =>
+    formal.environment.model.transform.formal_derivative Inst e 0#usize ⦃ r =>
       r.exp = e.exp ∧ r.log = e.log ∧ r.data.val.length = e.data.val.length ∧
       ∀ k < e.data.val.length,
         coeffs r k = coeffs e k + derivCoeff (coeffs e) e.data.val.length k ⦄ := by

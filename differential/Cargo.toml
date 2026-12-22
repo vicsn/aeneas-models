@@ -8,6 +8,8 @@ description = "Runs each model against the crate it models on the same inputs"
 [dependencies]
 bytes = "=1.12.1"
 bytes-model = { package = "bytes", path = "../models/bytes" }
+fixedbitset = "=0.5.7"
+fixedbitset-model = { package = "fixedbitset", path = "../models/fixedbitset" }
 num-traits = "=0.2.19"
 num-traits-model = { package = "num-traits", path = "../models/num-traits" }
 proptest = "1"

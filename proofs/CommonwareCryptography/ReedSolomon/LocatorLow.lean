@@ -73,10 +73,10 @@ theorem indicator_low_loop.spec (L : Nat) (erasures : Slice Std.U16) (oc : Std.U
     (hs : stop.val ≤ L) (hi : i.val ≤ stop.val)
     (hinv : ∀ x < L, sget erasures x
       = if x < i.val ∧ (flag f x = true ∨ (oc.val ≤ x ∧ x < c.val)) then 1 else 0) :
-    rate.schedule.indicator_low_loop RInst erasures oc f c stop i ⦃ r =>
+    formal.environment.model.schedule.indicator_low_loop RInst erasures oc f c stop i ⦃ r =>
       r.val.length = L ∧
       ∀ x < L, sget r x = if x ∈ known f oc.val c.val stop.val then 1 else 0 ⦄ := by
-  unfold rate.schedule.indicator_low_loop
+  unfold formal.environment.model.schedule.indicator_low_loop
   have hset : (flag f i.val = true ∨ (oc.val ≤ i.val ∧ i.val < c.val)) → i.val < L →
       ∀ x < L, sget (erasures.set i 1#u16) x
         = if x < i.val + 1 ∧ (flag f x = true ∨ (oc.val ≤ x ∧ x < c.val)) then 1
@@ -158,11 +158,11 @@ theorem indicator_low.spec (erasures : Slice Std.U16) (oc rc : Std.Usize)
     (f : formal.environment.model.rate.Flags) (hoc : oc.val ≤ 65536)
     (hz : ∀ j < erasures.val.length, sget erasures j = 0)
     (hend : np2 oc.val + rc.val ≤ erasures.val.length) :
-    rate.schedule.indicator_low RInst erasures oc rc f ⦃ r =>
+    formal.environment.model.schedule.indicator_low RInst erasures oc rc f ⦃ r =>
       r.1.val = np2 oc.val + rc.val ∧ r.2.val.length = erasures.val.length ∧
       ∀ x < erasures.val.length, sget r.2 x
         = if x ∈ known f oc.val (np2 oc.val) (np2 oc.val + rc.val) then 1 else 0 ⦄ := by
-  unfold rate.schedule.indicator_low
+  unfold formal.environment.model.schedule.indicator_low
   step as ⟨c, hc⟩
   have hlen : erasures.val.length ≤ Usize.max := by scalar_tac
   step as ⟨stop, hstop⟩
@@ -179,11 +179,11 @@ theorem negate_logs_loop.spec (logs0 logs : Slice Std.U16) (stop i : Std.Usize)
     (hi : i.val ≤ stop.val)
     (hinv : ∀ x < logs0.val.length, sget logs x
       = if x < i.val then 65535 - sget logs0 x else sget logs0 x) :
-    rate.schedule.negate_logs_loop logs stop i ⦃ r =>
+    formal.environment.model.schedule.negate_logs_loop logs stop i ⦃ r =>
       r.val.length = logs0.val.length ∧
       ∀ x < logs0.val.length, sget r x
         = if x < stop.val then 65535 - sget logs0 x else sget logs0 x ⦄ := by
-  unfold rate.schedule.negate_logs_loop
+  unfold formal.environment.model.schedule.negate_logs_loop
   simp only [engine.GF_MODULUS]
   split
   · have hlt : i.val < stop.val := by scalar_tac
@@ -214,11 +214,11 @@ decreasing_by scalar_decr_tac
 /-- `negate_logs` replaces the first `stop` entries by `GF_MODULUS` minus them. -/
 theorem negate_logs.spec (logs : Slice Std.U16) (stop : Std.Usize)
     (hs : stop.val ≤ logs.val.length) :
-    rate.schedule.negate_logs logs stop ⦃ r =>
+    formal.environment.model.schedule.negate_logs logs stop ⦃ r =>
       r.val.length = logs.val.length ∧
       ∀ x < logs.val.length, sget r x
         = if x < stop.val then 65535 - sget logs x else sget logs x ⦄ := by
-  unfold rate.schedule.negate_logs
+  unfold formal.environment.model.schedule.negate_logs
   step*
   exact negate_logs_loop.spec logs logs stop 0#usize rfl hs (by simp)
     (by intro x _; rw [ifn (by simp)])
@@ -306,10 +306,10 @@ theorem known_positions_loop.spec (known : Array Std.Usize 32#usize) (stop oc c 
     (hi : i.val ≤ stop.val) (hc : count.val ≤ i.val)
     (hnd : (klist known.val count.val).Nodup)
     (hfs : (klist known.val count.val).toFinset = low.known f oc.val c.val i.val) :
-    rate.schedule.known_positions_loop RInst known stop oc c f count i ⦃ r =>
+    formal.environment.model.schedule.known_positions_loop RInst known stop oc c f count i ⦃ r =>
       r.1.val ≤ stop.val ∧ (klist r.2.val r.1.val).Nodup ∧
       (klist r.2.val r.1.val).toFinset = low.known f oc.val c.val stop.val ⦄ := by
-  unfold rate.schedule.known_positions_loop
+  unfold formal.environment.model.schedule.known_positions_loop
   have hlen : known.val.length = 32 := by simp
   have hadd : (flag f i.val = true ∨ (oc.val ≤ i.val ∧ i.val < c.val)) →
       i.val < stop.val →
@@ -418,9 +418,9 @@ theorem direct_sums_inner.spec (known : Slice Std.Usize) (log : Table) (i : Std.
     (sum : Std.U32) (k : Std.Usize)
     (hlen : known.val.length ≤ 32) (hmem : ∀ x ∈ known.val, x.val < 65536)
     (hi : i.val < 65536) (hsum : sum.val = lsum log (known.val.take k.val) i.val) :
-    rate.schedule.direct_sums_loop0_loop0 known log i sum k ⦃ r =>
+    formal.environment.model.schedule.direct_sums_loop0_loop0 known log i sum k ⦃ r =>
       r.val = lsum log known.val i.val ⦄ := by
-  unfold rate.schedule.direct_sums_loop0_loop0
+  unfold formal.environment.model.schedule.direct_sums_loop0_loop0
   simp only []
   split
   · have hlt : k.val < known.val.length := by scalar_tac
@@ -458,9 +458,9 @@ theorem direct_sums_loop.spec (L : Nat) (erasures : Slice Std.U16) (known : Slic
     (log : Table) (i : Std.Usize) (hL : erasures.val.length = L) (hL' : L ≤ 65536)
     (hi : i.val ≤ L) (hlen : known.val.length ≤ 32) (hmem : ∀ x ∈ known.val, x.val < 65536)
     (hinv : ∀ x < i.val, sget erasures x = 65535 - lsum log known.val x % 65535) :
-    rate.schedule.direct_sums_loop0 erasures known log i ⦃ r =>
+    formal.environment.model.schedule.direct_sums_loop0 erasures known log i ⦃ r =>
       r.val.length = L ∧ ∀ x < L, sget r x = 65535 - lsum log known.val x % 65535 ⦄ := by
-  unfold rate.schedule.direct_sums_loop0
+  unfold formal.environment.model.schedule.direct_sums_loop0
   simp only [engine.GF_MODULUS]
   split
   · have hlt : i.val < L := by scalar_tac
@@ -512,13 +512,13 @@ theorem locator_direct.spec (k : Nat) (erasures : Slice Std.U16) (oc : Std.Usize
     (f : formal.environment.model.rate.Flags) (exp log : Table) (ht : TableSpec exp log) (hk : k ≤ 16)
     (hoc : oc.val ≤ 65536) (hlen : erasures.val.length ≤ 32)
     (hn : erasures.val.length ≤ 2 ^ k) :
-    rate.schedule.locator_direct RInst erasures oc f log ⦃ r =>
+    formal.environment.model.schedule.locator_direct RInst erasures oc f log ⦃ r =>
       r.val.length = erasures.val.length ∧
       ∀ i < erasures.val.length, gx (sget r i)
         = locProd (erasedLow f oc.val (np2 oc.val) erasures.val.length (2 ^ k)) i ⦄ := by
-  unfold rate.schedule.locator_direct
+  unfold formal.environment.model.schedule.locator_direct
   step as ⟨c, hc⟩
-  simp only [rate.schedule.known_positions, rate.schedule.direct_sums]
+  simp only [formal.environment.model.schedule.known_positions, formal.environment.model.schedule.direct_sums]
   step with known_positions_loop.spec _ (Slice.len erasures) oc c f 0#usize 0#usize
     (by simpa using hlen) (by simp) (by simp) (by simp [klist]) (by ext a; simp [klist, mem_known])
     as ⟨count, known1, hcount, hnd, hfs⟩

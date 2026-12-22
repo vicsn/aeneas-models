@@ -14,7 +14,7 @@ open Aeneas Aeneas.Std Result
 
 namespace commonware_coding.reed_solomon.formal.collect
 
-abbrev CS := rules.Checked Digest Shard
+abbrev CS := environment.rules.Checked Digest Shard
 
 /-- A checked shard decode accepts before indexing: checked against `root`, `w` bytes wide, and
 with an index below `total`. -/
@@ -45,8 +45,8 @@ def Slots (L : List CS) (total j : Nat) (slots : List (Option Std.Usize)) : Prop
 theorem collect_loop0_spec (total : Std.U16) (slots : alloc.vec.Vec (Option Std.Usize))
     (i : Std.Usize) (hi : i.val ≤ total.val) (hs : slots.length = i.val)
     (hn : ∀ x ∈ slots.val, x = none) :
-    rules.collect_loop0 total slots i ⦃ r => r.length = total.val ∧ ∀ x ∈ r.val, x = none ⦄ := by
-  unfold rules.collect_loop0
+    environment.rules.collect_loop0 total slots i ⦃ r => r.length = total.val ∧ ∀ x ∈ r.val, x = none ⦄ := by
+  unfold environment.rules.collect_loop0
   step*
   · simp [alloc.vec.Vec.length, slots1_post, i2_post]
     simp [alloc.vec.Vec.length] at hs
@@ -93,7 +93,7 @@ theorem not_nodup_of_countP (L : List CS) (x : Std.U16) (h : 2 ≤ L.countP (fun
     by_cases hc : c.index = x <;> simp [hc]
   omega
 
-theorem collect_loop1_spec {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem collect_loop1_spec {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (sf : Digest → Digest → Bool) (hsf : ∀ a b, inst.same env a b = ok (sf a b))
     (bf : Shard → Slice Std.U8) (hbf : ∀ s, inst.bytes env s = ok (bf s))
     (total : Std.U16) (root : Digest) (shard_len : Std.Usize) (chunks : Slice CS)
@@ -101,14 +101,14 @@ theorem collect_loop1_spec {B T P : Type _} (inst : rules.Backend B Shard Digest
     (hj : j.val ≤ chunks.length) (hs : Slots chunks.val total.val j.val slots.val)
     (hpre : ∀ p (h : p < chunks.length), p < j.val → FineG sf bf root shard_len.val total.val chunks.val[p])
     (hnd : ((chunks.val.take j.val).map (fun c => c.index)).Nodup) :
-    rules.collect_loop1 inst env total root shard_len chunks slots j ⦃ r => match r with
+    environment.rules.collect_loop1 inst env total root shard_len chunks slots j ⦃ r => match r with
       | .Ok s => (∀ c ∈ chunks.val, FineG sf bf root shard_len.val total.val c) ∧
           (chunks.val.map (fun c => c.index)).Nodup ∧ Slots chunks.val total.val chunks.length s.val
       | .Err e => ¬ ((∀ c ∈ chunks.val, FineG sf bf root shard_len.val total.val c) ∧
             (chunks.val.map (fun c => c.index)).Nodup) ∧
           ((∀ c ∈ chunks.val, FineG sf bf root shard_len.val total.val c) →
             ∃ x, e = .DuplicateIndex x ∧ 2 ≤ chunks.val.countP (fun c => c.index = x)) ⦄ := by
-  unfold rules.collect_loop1
+  unfold environment.rules.collect_loop1
   simp only [hsf, hbf, bind_tc_ok]
   step*
   · have hjl : j.val < chunks.length := by scalar_tac
@@ -222,18 +222,18 @@ theorem collect_loop1_spec {B T P : Type _} (inst : rules.Backend B Shard Digest
 termination_by chunks.length - j.val
 decreasing_by scalar_decr_tac
 
-theorem collectG_spec {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem collectG_spec {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (sf : Digest → Digest → Bool) (hsf : ∀ a b, inst.same env a b = ok (sf a b))
     (bf : Shard → Slice Std.U8) (hbf : ∀ s, inst.bytes env s = ok (bf s))
     (total : Std.U16) (root : Digest) (shard_len : Std.Usize) (chunks : Slice CS) :
-    rules.collect inst env total root shard_len chunks ⦃ r => match r with
+    environment.rules.collect inst env total root shard_len chunks ⦃ r => match r with
       | .Ok s => (∀ c ∈ chunks.val, FineG sf bf root shard_len.val total.val c) ∧
           (chunks.val.map (fun c => c.index)).Nodup ∧ Slots chunks.val total.val chunks.length s.val
       | .Err e => ¬ ((∀ c ∈ chunks.val, FineG sf bf root shard_len.val total.val c) ∧
             (chunks.val.map (fun c => c.index)).Nodup) ∧
           ((∀ c ∈ chunks.val, FineG sf bf root shard_len.val total.val c) →
             ∃ x, e = .DuplicateIndex x ∧ 2 ≤ chunks.val.countP (fun c => c.index = x)) ⦄ := by
-  unfold rules.collect
+  unfold environment.rules.collect
   have h0 := collect_loop0_spec total (alloc.vec.Vec.new (Option Std.Usize)) 0#usize
     (by simp) (by simp) (by simp)
   apply WP.spec_bind h0
@@ -254,13 +254,13 @@ theorem model_same {H C T P : Type _} (hi : commonware_cryptography.formal.envir
 theorem model_bytes {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest)
     (ci : formal.environment.model.Commitment C T P) (model : formal.environment.model.Model H C)
     (s : Shard) : (MB hi ci).bytes model s = ok (alloc.vec.Vec.deref s) := by
-  simp [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof,
-    formal.environment.model.Model.Insts.Commonware_codingReed_solomonRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.bytes]
+  simp [MB, formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof,
+    formal.environment.model.Model.Insts.Commonware_codingReed_solomonFormalEnvironmentRulesBackendVecU8ArrayU832Clause1_TreeClause1_Proof.bytes]
 
 theorem collect_spec {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest)
     (ci : formal.environment.model.Commitment C T P) (model : formal.environment.model.Model H C)
     (total : Std.U16) (root : Digest) (shard_len : Std.Usize) (chunks : Slice CS) :
-    rules.collect (MB hi ci) model total root shard_len chunks ⦃ r => match r with
+    environment.rules.collect (MB hi ci) model total root shard_len chunks ⦃ r => match r with
       | .Ok s => (∀ c ∈ chunks.val, Fine root shard_len.val total.val c) ∧
           (chunks.val.map (fun c => c.index)).Nodup ∧ Slots chunks.val total.val chunks.length s.val
       | .Err e => ¬ ((∀ c ∈ chunks.val, Fine root shard_len.val total.val c) ∧
@@ -273,18 +273,18 @@ theorem collect_spec {H C T P : Type _} (hi : commonware_cryptography.formal.env
   intro r hr
   cases r <;> simpa only [fineG_model] using hr
 
-theorem collect_mismatch {B T P : Type _} (inst : rules.Backend B Shard Digest T P) (env : B)
+theorem collect_mismatch {B T P : Type _} (inst : environment.rules.Backend B Shard Digest T P) (env : B)
     (sf : Digest → Digest → Bool) (hsf : ∀ a b, inst.same env a b = ok (sf a b))
     (total : Std.U16) (root : Digest) (shard_len : Std.Usize) (chunks : Slice CS)
     (hne : 0 < chunks.length) (hr : sf (chunks.val[0]'hne).root root = false) :
-    rules.collect inst env total root shard_len chunks ⦃ r =>
+    environment.rules.collect inst env total root shard_len chunks ⦃ r =>
       r = .Err .CommitmentMismatch ⦄ := by
-  unfold rules.collect
+  unfold environment.rules.collect
   have h0 := collect_loop0_spec total (alloc.vec.Vec.new (Option Std.Usize)) 0#usize
     (by simp) (by simp) (by simp)
   apply WP.spec_bind h0
   rintro slots -
-  unfold rules.collect_loop1
+  unfold environment.rules.collect_loop1
   simp only [hsf, bind_tc_ok]
   step*
 
