@@ -71,6 +71,23 @@ def byte0 {α : Type} [Inhabited α] (a : Std.Array α 1#usize) : α := a.val.ge
     handshake.sake.formal.environment.rules.LABEL_CONFIRMATION_D2L
   rfl
 
+/-- The key exchange draws the 32 bytes of its secret, whatever they are, and nothing else. -/
+theorem draw_secret (secret : Std.Array Std.U8 32#usize) :
+    x25519_dalek.x25519.EphemeralSecret.random_from_rng
+      (rand_core.CryptoRngRNever.Blanket Draws.Insts.Rand_coreTryCryptoRngNever) (some secret) =
+    Result.ok (secret, none) := by
+  have h : (Array.repeat 32#usize 0#u8).to_slice.len = secret.to_slice.len := by
+    apply UScalar.eq_of_val_eq; simp
+  have back : (Array.repeat 32#usize 0#u8).from_slice secret.to_slice = secret := by
+    apply Std.Array.ext
+    rw [Array.from_slice_val _ _ (by simp)]
+    simp [Array.to_slice]
+  simp [x25519_dalek.x25519.EphemeralSecret.random_from_rng, Array.to_slice_mut,
+    rand_core.CryptoRngRNever.Blanket, rand_core.Rng.Blanket, rand_core.Rng.Blanket.fill_bytes,
+    Draws.Insts.Rand_coreTryCryptoRngNever, Draws.Insts.Rand_coreTryRngNever,
+    Draws.Insts.Rand_coreTryRngNever.try_fill_bytes, core.option.Option.take,
+    core.slice.Slice.copy_from_slice, h, back]
+
 /-- An append that returns, as a pair, so that Transcript.commit reduces. -/
 theorem append_pair {ext : Externals}
     (h : ∀ {H T1 : Type} (inst : bytes.buf.buf_impl.Buf T1)
@@ -157,10 +174,7 @@ theorem listen_accepts_only_true : claim% commonware_cryptography.handshake.sake
     x25519.EphemeralPublicKey.Insts.CoreCloneClone,
     core.option.Option.Insts.CoreOpsTry_traitTry.branch,
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
-    x25519_dalek.x25519.EphemeralSecret.random_from_rng,
-    rand_core.CryptoRngRNever.Blanket, rand_core.Rng.Blanket, rand_core.Rng.Blanket.fill_bytes,
-    Zeros.Insts.Rand_coreTryCryptoRngNever, Zeros.Insts.Rand_coreTryRngNever,
-    Zeros.Insts.Rand_coreTryRngNever.try_fill_bytes,
+    Draws.new, draw_secret,
     handshake.sake.formal.claims.terms.within, handshake.sake.formal.claims.terms.signs_as,
     handshake.sake.formal.environment.harness.syn, handshake.sake.protocol.listen_start,
     hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16]
@@ -242,10 +256,7 @@ theorem listen_draws_after_verifying_true : claim% commonware_cryptography.hands
     x25519.EphemeralPublicKey.Insts.CoreCloneClone,
     core.option.Option.Insts.CoreOpsTry_traitTry.branch,
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
-    x25519_dalek.x25519.EphemeralSecret.random_from_rng,
-    rand_core.CryptoRngRNever.Blanket, rand_core.Rng.Blanket, rand_core.Rng.Blanket.fill_bytes,
-    Zeros.Insts.Rand_coreTryCryptoRngNever, Zeros.Insts.Rand_coreTryRngNever,
-    Zeros.Insts.Rand_coreTryRngNever.try_fill_bytes,
+    Draws.new, draw_secret,
     Refuses.Insts.Rand_coreTryCryptoRngNever, Refuses.Insts.Rand_coreTryRngNever,
     Refuses.Insts.Rand_coreTryRngNever.try_fill_bytes,
     handshake.sake.formal.environment.harness.rejects_syn,
@@ -330,10 +341,7 @@ theorem dial_accepts_only_true : claim% commonware_cryptography.handshake.sake.f
     x25519.EphemeralPublicKey.Insts.CoreCloneClone,
     core.option.Option.Insts.CoreOpsTry_traitTry.branch,
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
-    x25519_dalek.x25519.EphemeralSecret.random_from_rng,
-    rand_core.CryptoRngRNever.Blanket, rand_core.Rng.Blanket, rand_core.Rng.Blanket.fill_bytes,
-    Zeros.Insts.Rand_coreTryCryptoRngNever, Zeros.Insts.Rand_coreTryRngNever,
-    Zeros.Insts.Rand_coreTryRngNever.try_fill_bytes,
+    Draws.new, draw_secret,
     core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default,
     transcript.Summary.Insts.CoreCmpPartialEqSummary,
     handshake.sake.formal.claims.terms.within, handshake.sake.formal.claims.terms.signs_as,
@@ -432,10 +440,7 @@ theorem dial_start_matches_rules_true : claim% commonware_cryptography.handshake
     x25519.EphemeralPublicKey.Insts.CoreCloneClone,
     core.option.Option.Insts.CoreOpsTry_traitTry.branch,
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
-    x25519_dalek.x25519.EphemeralSecret.random_from_rng,
-    rand_core.CryptoRngRNever.Blanket, rand_core.Rng.Blanket, rand_core.Rng.Blanket.fill_bytes,
-    Zeros.Insts.Rand_coreTryCryptoRngNever, Zeros.Insts.Rand_coreTryRngNever,
-    Zeros.Insts.Rand_coreTryRngNever.try_fill_bytes,
+    Draws.new, draw_secret,
     handshake.sake.protocol.dial_start,
     handshake.sake.formal.environment.rules.dial_start,
     hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16,
@@ -540,10 +545,7 @@ theorem listen_start_matches_rules_true : claim% commonware_cryptography.handsha
     x25519.EphemeralPublicKey.Insts.CoreCloneClone,
     core.option.Option.Insts.CoreOpsTry_traitTry.branch,
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
-    x25519_dalek.x25519.EphemeralSecret.random_from_rng,
-    rand_core.CryptoRngRNever.Blanket, rand_core.Rng.Blanket, rand_core.Rng.Blanket.fill_bytes,
-    Zeros.Insts.Rand_coreTryCryptoRngNever, Zeros.Insts.Rand_coreTryRngNever,
-    Zeros.Insts.Rand_coreTryRngNever.try_fill_bytes,
+    Draws.new, draw_secret,
     handshake.sake.protocol.listen_start,
     handshake.sake.formal.environment.rules.listen_start,
     hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16,
@@ -650,10 +652,7 @@ theorem dial_end_matches_rules_true : claim% commonware_cryptography.handshake.s
     x25519.EphemeralPublicKey.Insts.CoreCloneClone,
     core.option.Option.Insts.CoreOpsTry_traitTry.branch,
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
-    x25519_dalek.x25519.EphemeralSecret.random_from_rng,
-    rand_core.CryptoRngRNever.Blanket, rand_core.Rng.Blanket, rand_core.Rng.Blanket.fill_bytes,
-    Zeros.Insts.Rand_coreTryCryptoRngNever, Zeros.Insts.Rand_coreTryRngNever,
-    Zeros.Insts.Rand_coreTryRngNever.try_fill_bytes,
+    Draws.new, draw_secret,
     core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default,
     transcript.Summary.Insts.CoreCmpPartialEqSummary,
     handshake.sake.protocol.dial_start, handshake.sake.protocol.dial_end,
