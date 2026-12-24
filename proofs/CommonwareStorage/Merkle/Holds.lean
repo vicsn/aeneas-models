@@ -9,9 +9,10 @@ import CommonwareStorage.Merkle.Verify
 /-! # The theorems that `#check_claims` requires
 
 `<claim>.holds` for each claim of `formal::claims`, from the proofs in the files it imports:
-the hypotheses of `claim%` give the fields of `Lawful`, or, for the claims that
-call the public verifiers (`Verify.lean`, `Keyless.lean`, `RangeComplete.lean`), those of `surface.Returns`, and the returns of
-`as_ref` on elements. `grant` introduces every hypothesis and picks the ones a proof needs by
+the hypotheses of `claim%` give the fields of `Lawful`, or, for the claims that call the public
+verifiers (`Verify.lean`, `Keyless.lean`, `RangeComplete.lean`), those of `surface.CryptoReturns`,
+of which `Assumed` (`Assumed.lean`) says what they assume of the family, and the returns of `as_ref`
+on elements. `grant` introduces every hypothesis and picks the ones a proof needs by
 their types, so the proofs do not depend on the order or the number of the hypotheses.
 Checked; nothing here is trusted. Like `Check.lean`, which it imports, this file is not a
 module.
@@ -25,7 +26,8 @@ hypothesis of `t` with a hypothesis of the claim, or each field of a structure h
 that a function returns as the spec `f x ⦃ _ => True ⦄`, which `grant` first restates as
 `∃ v, f x = ok v`, the form of the hypotheses of `t`. -/
 local macro "grant " t:term : tactic =>
-  `(tactic| (intros; (try simp only [← exists_ok_iff_spec] at *); apply ok_true; apply $t; all_goals (first | assumption | (constructor <;> intros <;> apply_assumption))))
+  `(tactic| (intros; (try simp only [← exists_ok_iff_spec] at *); apply ok_true; apply $t; all_goals (first | assumption | (constructor <;> intros <;>
+    first | apply_assumption | (constructor <;> intros <;> apply_assumption)))))
 
 namespace commonware_storage.merkle.formal.claims
 

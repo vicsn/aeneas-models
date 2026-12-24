@@ -31,13 +31,13 @@ local notation "NI" => merkle.formal.environment.proof.FamilyNodes.Insts.Commonw
 set_option allowUnsafeReducibility true in
 attribute [local reducible] merkle.location.Location merkle.position.Position
 
-variable {F H D E PT NT PHT : Type _} {FI : merkle.Family F PT NT PHT}
+variable {F H D E PT NT PHT : Type _} {AI : assumed.AF F PT NT PHT}
   {HI : merkle.hasher.Hasher H F D PT NT PHT}
 
 /-- A location that `Position::try_from` converts is at most the family's `MAX_LEAVES`. -/
 theorem try_from_le (l : merkle.location.Location F) (size : merkle.position.Position F)
-    (m : merkle.location.Location F) (hm : FI.MAX_LEAVES = ok m)
-    (h : merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from FI l =
+    (m : merkle.location.Location F) (hm : AI.FamilyInst.MAX_LEAVES = ok m)
+    (h : merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from AI.FamilyInst l =
       ok (.Ok size)) : l.1.val ≤ m.1.val := by
   unfold merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from
     merkle.location.Location.is_valid at h
@@ -123,13 +123,13 @@ theorem foldPeaksN_le {N : Type _} {H' : element.Nodes N D} {A : core.convert.As
 
 set_option maxHeartbeats 8000000 in
 theorem range_completeness_true {F H D PT NT PHT : Type} {E : Type _}
-    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
     {AE : core.convert.AsRef E (Slice Std.U8)}
-    (cret : surface.CryptoReturns FI CHI)
+    (cret : surface.CryptoReturns AI CHI)
     (ne_ok : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne a b = ok v)
     (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
     (hasher : merkle.hasher.Standard H) (input : claims.inputs.RangeCompleteness E) :
-    claims.range_completeness FI CHI AE hasher input ⦃ r => r = true ⦄ := by
+    claims.range_completeness AI CHI AE hasher input ⦃ r => r = true ⦄ := by
   have ret := surface.standard_returns cret
   have law := surface.lawful ret hasher
   have hfold := hash_root_eq cret hasher law
@@ -187,7 +187,7 @@ theorem range_completeness_true {F H D PT NT PHT : Type} {E : Type _}
       simp only [List.drop_zero, deref_val, hcol]
       exact List.mem_append_right _ (peakEntriesN_below law _ _ e he)
     have hcall : ∀ (p : Std.U64) (d : D), (p, d) ∈ peakEntriesN law (elemOf (leafBytes_blanket ae) elements.val) peaks.val →
-        (claims.range_completeness.closure.Insts.CoreOpsFunctionFnTuplePositionOption FI CHI AE).call
+        (claims.range_completeness.closure.Insts.CoreOpsFunctionFnTuplePositionOption AI CHI AE).call
           (sorted_positions, sorted_digests) (p, ()) = ok (some d) := by
       intro p d hm
       simp only [claims.range_completeness.closure.Insts.CoreOpsFunctionFnTuplePositionOption,
@@ -230,7 +230,7 @@ theorem range_completeness_true {F H D PT NT PHT : Type} {E : Type _}
       simp only [hrv, List.getElem_take, List.getElem_drop]
       simp [elemOf, hi]
     -- The family's bound on leaf counts.
-    obtain ⟨m, hm⟩ := ret.max_leaves
+    obtain ⟨m, hm⟩ := ret.family.max_leaves
     obtain ⟨size, it, htf, -, -⟩ := prover.peaks_some_run (hasher := hasher) ret leaves peaks hop
     have hlm : leaves.val ≤ m.1.val := try_from_le (leaves, ()) size m hm htf
     -- `range_root` rebuilds the honest root from the proof.

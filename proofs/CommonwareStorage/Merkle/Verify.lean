@@ -25,7 +25,7 @@ open commonware_cryptography.formal.environment (bytes_eq same)
 open commonware_storage.merkle.proof commonware_storage.merkle.formal.environment.proof
 open claims.terms environment.model environment.extract
 
-variable {F H D E PT NT PHT : Type _} {FI : merkle.Family F PT NT PHT}
+variable {F H D E PT NT PHT : Type _} {AI : assumed.AF F PT NT PHT}
   {HI : merkle.hasher.Hasher H F D PT NT PHT}
 
 /-- The indices that `merkle_preconditions` returns are those of `input.location` in both ranges,
@@ -33,7 +33,7 @@ which hold it and give different elements there. -/
 @[step] theorem merkle_preconditions.spec {DI : commonware_cryptography.Digest D}
     {AE : core.convert.AsRef E (Slice Std.U8)} (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
     (input : claims.inputs.VerifyRangeBinding F D E) :
-    merkle_preconditions FI DI AE input ⦃ o => ∀ i j, o = some (i, j) →
+    merkle_preconditions AI.FamilyInst DI AE input ⦃ o => ∀ i j, o = some (i, j) →
       ∃ (ina : input.a.start.1.val ≤ input.location.val ∧
           input.location.val - input.a.start.1.val < (alloc.vec.Vec.deref input.a.elements).length)
         (inb : input.b.start.1.val ≤ input.location.val ∧
@@ -72,15 +72,15 @@ which hold it and give different elements there. -/
 
 /-- `Standard<H>`'s `root_with_folded_peaks` folds and commits as `range_root` does. -/
 theorem hash_root_eq {F H D PT NT PHT : Type}
-    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
-    (ret : surface.CryptoReturns FI CHI) (hasher : merkle.hasher.Standard H)
-    (law : Lawful (FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes FI
-        (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI))
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : surface.CryptoReturns AI CHI) (hasher : merkle.hasher.Standard H)
+    (law : Lawful (FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes AI
+        (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI))
       CHI.DigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst
       ({ hasher, family := () } : FamilyNodes F (merkle.hasher.Standard H)))
     (leaves : merkle.location.Location F) (toFold committed : Std.Usize)
     (peaks : Slice D) (hne : peaks.val ≠ []) :
-    (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI).root_with_folded_peaks
+    (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI).root_with_folded_peaks
       (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter D)
       (core.slice.iter.Iter.Insts.CoreIterTraitsDouble_endedDoubleEndedIteratorSharedT D)
       hasher leaves toFold committed peaks =
@@ -93,23 +93,23 @@ theorem hash_root_eq {F H D PT NT PHT : Type}
 them: on a nonempty range with valid peaks, `verify_range_inclusion` under `Standard<H>` returns,
 and accepts only if `range_root` over `FamilyNodes` returns a root. -/
 theorem verify_range_accepts {F H D PT NT PHT : Type} {E : Type _}
-    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
-    (ret : surface.CryptoReturns FI CHI) {AE : core.convert.AsRef E (Slice Std.U8)}
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : surface.CryptoReturns AI CHI) {AE : core.convert.AsRef E (Slice Std.U8)}
     (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (proof : merkle.proof.Proof F D)
     (hasher : merkle.hasher.Standard H)
     (start : merkle.location.Location F) (elements : Slice E) (root : D)
     (ne : elements.length ≠ 0)
-    (hpeaks : range_bridge.PeaksValid FI
-      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI) hasher proof.leaves.1) :
-    merkle.proof.Proof.verify_range_inclusion FI CHI.DigestInst
-      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI)
+    (hpeaks : range_bridge.PeaksValid AI
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI) hasher proof.leaves.1) :
+    merkle.proof.Proof.verify_range_inclusion AI.FamilyInst CHI.DigestInst
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI)
       (Shared0T.Insts.CoreConvertAsRef AE)
       (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter E)
       (core.slice.iter.Iter.Insts.CoreIterTraitsExact_sizeExactSizeIteratorSharedT E)
       proof hasher start elements root ⦃ b => b = true → ∃ r,
         merkle.formal.environment.proof.range.range_root
-          (FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes FI
-            (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI))
+          (FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes AI
+            (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI))
           (merkle.formal.environment.proof.LeafBytes.Blanket AE)
           { hasher, family := () } proof.leaves.1
           proof.inactive_peaks start.1 (UScalar.cast .U64 elements.len) elements
@@ -125,12 +125,12 @@ theorem verify_range_accepts {F H D PT NT PHT : Type} {E : Type _}
 
 set_option maxHeartbeats 4000000 in
 theorem verify_range_binding_true {F H D PT NT PHT : Type} {E : Type _}
-    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
     {AE : core.convert.AsRef E (Slice Std.U8)}
-    (ret : surface.CryptoReturns FI CHI) (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
+    (ret : surface.CryptoReturns AI CHI) (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
     (hasher : merkle.hasher.Standard H)
     (input : claims.inputs.VerifyRangeBinding F D E) :
-    claims.verify_range_binding FI CHI AE hasher input ⦃ r => r = true ⦄ := by
+    claims.verify_range_binding AI CHI AE hasher input ⦃ r => r = true ⦄ := by
   have sret := surface.standard_returns ret
   have law := surface.lawful sret hasher
   obtain ⟨root, location, ⟨proofA, startA, eaV⟩, ⟨proofB, startB, ebV⟩⟩ := input
@@ -230,12 +230,12 @@ theorem multi_root_some {N : Type _} {H : element.Nodes N D}
 
 /-- `slice::binary_search` over positions returns on every slice, sorted or not, and an index it finds
 holds the position. -/
-theorem position_search_returns {F PT NT PHT : Type _} {FI : merkle.Family F PT NT PHT}
+theorem position_search_returns {F PT NT PHT : Type _} {AI : assumed.AF F PT NT PHT}
     (s : Slice (merkle.position.Position F)) (p : merkle.position.Position F) :
-    ∃ r, core.slice.Slice.binary_search (merkle.position.Position.Insts.CoreCmpOrd FI) s p = ok r ∧
+    ∃ r, core.slice.Slice.binary_search (merkle.position.Position.Insts.CoreCmpOrd AI.FamilyInst) s p = ok r ∧
       ∀ i, r = .Ok i → ∃ h : i.val < s.val.length, (s.val[i.val]'h).1 = p.1 := by
   have call : ∀ x : merkle.position.Position F,
-      (core.slice.Slice.binary_search.closure (merkle.position.Position.Insts.CoreCmpOrd FI)).call_mut p x =
+      (core.slice.Slice.binary_search.closure (merkle.position.Position.Insts.CoreCmpOrd AI.FamilyInst)).call_mut p x =
         ok (compare x.1.val p.1.val, p) := by
     rintro ⟨x, _⟩
     obtain ⟨p, _⟩ := p
@@ -244,7 +244,7 @@ theorem position_search_returns {F PT NT PHT : Type _} {FI : merkle.Family F PT 
   -- The loop keeps the comparator's state.
   have loop : ∀ size base, 1 ≤ size → base + size ≤ s.length →
       ∃ b, core.slice.Slice.binary_search_by_loop
-        (core.slice.Slice.binary_search.closure (merkle.position.Position.Insts.CoreCmpOrd FI)) s p base size =
+        (core.slice.Slice.binary_search.closure (merkle.position.Position.Insts.CoreCmpOrd AI.FamilyInst)) s p base size =
           ok (b, p) ∧ b < s.length := by
     intro size
     induction size using Nat.strong_induction_on with
@@ -281,22 +281,22 @@ distinct, which `surface.verify_multi_inclusion.spec` asks for: the claim calls 
 when the other has no `multi_inputs`. The closure that looks up the digest at a position is
 one of a proof with distinct positions. -/
 theorem verify_multi_returns {F H D E PT NT PHT : Type}
-    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
-    (ret : surface.CryptoReturns FI CHI)
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : surface.CryptoReturns AI CHI)
     (ne_ok : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne a b = ok v)
     {AE : core.convert.AsRef E (Slice Std.U8)} (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
     (proof : merkle.proof.Proof F D) (hasher : merkle.hasher.Standard H)
     (els : Slice (merkle.location.Location F × E)) (root : D) (ne : els.length ≠ 0)
     (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI
-      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI)
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks AI
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI)
       { hasher, family := () } proof.leaves.1 = ok (some l))
     (hn : els.length < Std.Usize.max / 64)
     (valid : ValidFrom l.val 0 proof.leaves.1.val) :
-    ∃ b, merkle.proof.Proof.verify_multi_inclusion FI CHI.DigestInst
-      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI) AE proof
+    ∃ b, merkle.proof.Proof.verify_multi_inclusion AI.FamilyInst CHI.DigestInst
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI) AE proof
       hasher els root = ok b := by
-  let HI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI
+  let HI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI
   have law := surface.lawful (surface.standard_returns ret) hasher
   have hroot : multi_bridge.RootSpec law proof.leaves proof.inactive_peaks := fun peaks hne =>
     hash_root.standard_root.spec ret.toHashRoot hasher proof.leaves proof.inactive_peaks peaks hne
@@ -305,9 +305,9 @@ theorem verify_multi_returns {F H D E PT NT PHT : Type}
     ⟨Slice.from (els.val.map Prod.fst) (by rw [List.length_map]; exact els.property),
       by rw [Slice.from_val]⟩
   have hll : locs.length = els.length := by simp [Slice.length, hlocs]
-  obtain ⟨r, hr, hrp⟩ := spec_exists (multi_bridge.multi_proof_positions.spec law
+  obtain ⟨r, hr, hrp⟩ := spec_exists (multi_bridge.multi_proof_positions.spec law ret.family
     { hasher, family := () } proof.leaves locs l hp (by rw [hll]; exact hn))
-  have hby := multi_bridge.multi_proof_positions_by_eq (FI := FI) (LB := merkle.proof.LeafBytes.Blanket AE)
+  have hby := multi_bridge.multi_proof_positions_by_eq (AI := AI) (LB := merkle.proof.LeafBytes.Blanket AE)
     CHI.DigestInst HI proof.leaves els locs hlocs
   rw [hr] at hby
   have hne : ¬ els.val = [] := fun h => ne (by rw [Slice.length, h]; rfl)
@@ -319,18 +319,18 @@ theorem verify_multi_returns {F H D E PT NT PHT : Type}
     swap
     · exact ⟨false, by simp [core.slice.Slice.is_empty, hne, HI, hby, hlen]⟩
     obtain ⟨-, hasc, hlt⟩ := hrp ⟨ps, rfl⟩
-    obtain ⟨mx, size, it, hm, hs, hit, h64, hrun⟩ := multi_bridge.nodes_peaks_run hp
+    obtain ⟨mx, size, it, hm, hs, hit, h64, hrun⟩ := multi_bridge.nodes_peaks_run ret.family hp
     obtain ⟨ed, hed⟩ := ret.empty
-    have hs' : merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from FI proof.leaves =
+    have hs' : merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from AI.FamilyInst proof.leaves =
       ok (.Ok size) := hs
     -- The digest the verifier looks up at each position.
-    have look : ∀ p, ∃ o, (multi_bridge.witnessFn FI HI (merkle.proof.LeafBytes.Blanket AE)).call
+    have look : ∀ p, ∃ o, (multi_bridge.witnessFn AI HI (merkle.proof.LeafBytes.Blanket AE)).call
         (ps, { leaves := proof.leaves, inactive_peaks := proof.inactive_peaks, digests := proof.digests }) p =
           ok o ∧ (o.isSome → p.1 ∈ ps.val.map (fun x => x.1)) := by
       intro p
-      obtain ⟨r, hr1, hr2⟩ := position_search_returns (FI := FI) ps.deref p
+      obtain ⟨r, hr1, hr2⟩ := position_search_returns (AI := AI) ps.deref p
       change ∃ o, merkle.proof.Proof.verify_multi_inclusion_leaves.closure_1.Insts.CoreOpsFunctionFnTuplePositionOption.call
-        FI CHI.DigestInst HI (merkle.proof.LeafBytes.Blanket AE) (ps, proof) p = ok o ∧
+        AI.FamilyInst CHI.DigestInst HI (merkle.proof.LeafBytes.Blanket AE) (ps, proof) p = ok o ∧
           (o.isSome → p.1 ∈ ps.val.map (fun x => x.1))
       unfold merkle.proof.Proof.verify_multi_inclusion_leaves.closure_1.Insts.CoreOpsFunctionFnTuplePositionOption.call
       cases r with
@@ -389,7 +389,7 @@ theorem verify_multi_returns {F H D E PT NT PHT : Type}
       simp only [inputs, Slice.from_val, List.getElem_map]
       simpa only [hlocs, List.getElem_map] using h
     have st : multi_bridge.Stands (LB := merkle.proof.LeafBytes.Blanket AE) (leafBytes_blanket multi_bridge.aeS)
-        (multi_bridge.witnessFn FI HI (merkle.proof.LeafBytes.Blanket AE))
+        (multi_bridge.witnessFn AI HI (merkle.proof.LeafBytes.Blanket AE))
         (ps, { leaves := proof.leaves, inactive_peaks := proof.inactive_peaks, digests := proof.digests })
         inputs els.val := by
       refine ⟨⟨hLasc, by simpa only [inputs, Slice.from_val] using hSsort,
@@ -447,7 +447,8 @@ theorem verify_multi_returns {F H D E PT NT PHT : Type}
       have h1 := hlt' 0 (by simpa [inputs, Slice.from_val] using hpos0)
       simp only [ValidFrom] at valid
       omega
-    obtain ⟨b, hb, -⟩ := multi_bridge.verify_loop_eq law (leafBytes_blanket multi_bridge.aeS) ret.eq ne_ok
+    obtain ⟨b, hb, -⟩ := multi_bridge.verify_loop_eq law (leafBytes_blanket multi_bridge.aeS) ret.family
+      ret.eq ne_ok
       proof.leaves proof.inactive_peaks proof.digests hroot els root st hlt' l.val hfull h64 l.val.length it
       0#usize 0 0 (Array.repeat 64#usize ed) (alloc.vec.Vec.new Std.U8) els (0#u64, ()) (by simp)
       (by simpa using hrun) (by simpa using valid) rfl (Nat.zero_le _) (by simp) (fun _ _ _ => Nat.zero_le _)
@@ -457,13 +458,13 @@ theorem verify_multi_returns {F H D E PT NT PHT : Type}
 
 set_option maxHeartbeats 4000000 in
 theorem verify_multi_binding_true {F H D E PT NT PHT : Type}
-    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
     {AE : core.convert.AsRef E (Slice Std.U8)}
-    (ret : surface.CryptoReturns FI CHI)
+    (ret : surface.CryptoReturns AI CHI)
     (ne_ok : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne a b = ok v)
     (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (hasher : merkle.hasher.Standard H)
     (input : claims.inputs.VerifyMultiBinding F D E) :
-    claims.verify_multi_binding FI CHI AE hasher input ⦃ r => r = true ⦄ := by
+    claims.verify_multi_binding AI CHI AE hasher input ⦃ r => r = true ⦄ := by
   have sret := surface.standard_returns ret
   have law := surface.lawful sret hasher
   have ae' : ∀ s, ∃ s',
@@ -474,8 +475,8 @@ theorem verify_multi_binding_true {F H D E PT NT PHT : Type}
   simp only [surface.location_as_u64_eq, surface.nodes_new_eq, Std.bind_ok, lift]
   generalize alloc.vec.Vec.deref eaV = ea
   generalize alloc.vec.Vec.deref ebV = eb
-  generalize hmA : merkle.formal.environment.proof.multi_inputs FI CHI.DigestInst AE proofA ea = mA
-  generalize hmB : merkle.formal.environment.proof.multi_inputs FI CHI.DigestInst AE proofB eb = mB
+  generalize hmA : merkle.formal.environment.proof.multi_inputs AI.FamilyInst CHI.DigestInst AE proofA ea = mA
+  generalize hmB : merkle.formal.environment.proof.multi_inputs AI.FamilyInst CHI.DigestInst AE proofB eb = mB
   step*
   have ho : o = some peaks_a := ‹_›
   have ho1 : o1 = some peaks_b := ‹_›

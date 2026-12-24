@@ -30,11 +30,11 @@ private theorem as_ref_elemF_selects {AE : core.convert.AsRef E (Slice Std.U8)}
     AE.as_ref e ⦃ s => s = elemF (leafBytes_blanket ae) e ⦄ := by
   rw [Classical.choose_spec (ae e), elemF_blanket ae]; simp
 
-@[step] theorem selects.spec {F PT NT PHT : Type _} {FI : merkle.Family F PT NT PHT}
+@[step] theorem selects.spec {F PT NT PHT : Type _} {AI : assumed.AF F PT NT PHT}
     {AE : core.convert.AsRef E (Slice Std.U8)}
     (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (chosen : Slice (merkle.location.Location F × E))
     (elements : Slice E) (k : Std.Usize) :
-    formal.claims.terms.selects FI AE chosen elements k ⦃ r =>
+    formal.claims.terms.selects AI.FamilyInst AE chosen elements k ⦃ r =>
       (r = true ↔ ∀ j (hj : j < chosen.length), k.val ≤ j →
         (chosen.val[j]).1.1.val < elements.length ∧
         (∀ h : 0 < j, (chosen.val[j - 1]'(by simp only [Slice.length] at hj; omega)).1.1.val <

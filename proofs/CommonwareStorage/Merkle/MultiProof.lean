@@ -28,7 +28,7 @@ set_option allowUnsafeReducibility true in
 attribute [local reducible] merkle.location.Location merkle.position.Position alloc.vec.into_iter.IntoIter
 
 variable {F H D E PT NT PHT : Type _}
-variable {FI : merkle.Family F PT NT PHT} {HI : merkle.hasher.Hasher H F D PT NT PHT}
+variable {AI : assumed.AF F PT NT PHT} {HI : merkle.hasher.Hasher H F D PT NT PHT}
 
 /-- The digest of the node at position `q` among the nodes at the ascending `ps` with digests
 `ds`, as `witness` and `honest_digests` find it. -/
@@ -44,7 +44,7 @@ theorem witnessN_lookupN (inputs : multi.Multi E D) (q : Nat) :
 theorem locations_of.spec (chosen : Slice (merkle.location.Location F × E)) (i : Std.Usize)
     (out : alloc.vec.Vec (merkle.location.Location F))
     (room : out.length + (chosen.length - i.val) ≤ Std.Usize.max) :
-    formal.environment.model.locations_of FI chosen i out ⦃ out' =>
+    formal.environment.model.locations_of AI.FamilyInst chosen i out ⦃ out' =>
       out'.val = out.val ++ (chosen.val.drop i.val).map Prod.fst ⦄ := by
   unfold formal.environment.model.locations_of
   dsimp only
@@ -72,7 +72,7 @@ theorem honest_digests.spec (C : core.marker.Copy D)
     (room : out.length + (selected.length - i.val) ≤ Std.Usize.max)
     (hs : Sorted positions.val)
     (hall : ∀ q ∈ selected.val, ∃ d, lookupN positions digests q.1.val = some d) :
-    formal.environment.model.honest_digests FI C selected positions digests i out ⦃ b out' =>
+    formal.environment.model.honest_digests AI.FamilyInst C selected positions digests i out ⦃ b out' =>
       b = true ∧ out'.val = out.val ++
         (selected.val.drop i.val).filterMap (fun q => lookupN positions digests q.1.val) ⦄ := by
   unfold formal.environment.model.honest_digests
@@ -122,10 +122,10 @@ theorem honest_multi_proof.spec (DI : commonware_cryptography.Digest D) (leaves 
     (inactive : Std.Usize) (chosen : Slice (merkle.location.Location F × E))
     (positions : Slice Std.U64) (digests : Slice D) (S : Slice (merkle.location.Location F))
     (hS : S.val = chosen.val.map Prod.fst) (ps : alloc.vec.Vec (merkle.position.Position F))
-    (hps : merkle.proof.multi_proof_positions FI (leaves, ()) S = ok (.Ok ps))
+    (hps : merkle.proof.multi_proof_positions AI.FamilyInst (leaves, ()) S = ok (.Ok ps))
     (hs : Sorted positions.val)
     (hall : ∀ q ∈ ps.val, ∃ d, lookupN positions digests q.1.val = some d) :
-    formal.environment.model.honest_multi_proof FI DI leaves inactive chosen positions digests
+    formal.environment.model.honest_multi_proof AI.FamilyInst DI leaves inactive chosen positions digests
       ⦃ o => ∃ ds : alloc.vec.Vec D,
         o = some { leaves := (leaves, ()), inactive_peaks := inactive, digests := ds } ∧
         ds.val = ps.val.filterMap (fun q => lookupN positions digests q.1.val) ⦄ := by
@@ -151,9 +151,9 @@ theorem multi_inputs.some {DI : commonware_cryptography.Digest D}
     (proof : merkle.proof.Proof F D) (els : Slice (merkle.location.Location F × E))
     (S : Slice (merkle.location.Location F)) (hS : S.val = els.val.map Prod.fst)
     (ps : alloc.vec.Vec (merkle.position.Position F))
-    (hps : merkle.proof.multi_proof_positions FI proof.leaves S = ok (.Ok ps))
+    (hps : merkle.proof.multi_proof_positions AI.FamilyInst proof.leaves S = ok (.Ok ps))
     (hlen : ps.length = proof.digests.length) :
-    merkle.formal.environment.proof.multi_inputs FI DI AE proof els ⦃ o => ∃ L X Q, o = some (L, X, Q) ∧
+    merkle.formal.environment.proof.multi_inputs AI.FamilyInst DI AE proof els ⦃ o => ∃ L X Q, o = some (L, X, Q) ∧
       L.val = els.val.map (fun x => x.1.1) ∧
       X.val = els.val.map (fun x => elemF (leafBytes_blanket ae) x.2) ∧
       Q.val = ps.val.map (fun x => x.1) ⦄ := by
@@ -175,8 +175,8 @@ theorem multi_inputs.some {DI : commonware_cryptography.Digest D}
     exact hlen
   simp only [hne, Bool.false_eq_true, ite_false]
   obtain ⟨loc1, hloc1_eq, hloc1⟩ := spec_exists (((core.iter.traits.iterator.Iterator.Yields.vecIntoIter locations).map
-    (fInst := P.Insts.CoreOpsFunctionFnMutTupleLocationU64 FI)
-    (merkle.location.Location.as_u64 FI) (fun x => x.1) (by
+    (fInst := P.Insts.CoreOpsFunctionFnMutTupleLocationU64 AI.FamilyInst)
+    (merkle.location.Location.as_u64 AI.FamilyInst) (fun x => x.1) (by
       intro ⟨a, u⟩ _
       simp [P.Insts.CoreOpsFunctionFnMutTupleLocationU64.call_mut,
         merkle.location.Location.as_u64])).collect (by
@@ -184,8 +184,8 @@ theorem multi_inputs.some {DI : commonware_cryptography.Digest D}
   have hlv1 : loc1.val = els.val.map (fun x => x.1.1) := by
     rw [hloc1, hlv, List.map_map]; rfl
   obtain ⟨pos1, hpos1_eq, hpos1⟩ := spec_exists (((core.iter.traits.iterator.Iterator.Yields.vecIntoIter ps).map
-    (fInst := P.Insts.CoreOpsFunctionFnMutTuplePositionU64 FI)
-    (merkle.position.Position.as_u64 FI) (fun x => x.1) (by
+    (fInst := P.Insts.CoreOpsFunctionFnMutTuplePositionU64 AI.FamilyInst)
+    (merkle.position.Position.as_u64 AI.FamilyInst) (fun x => x.1) (by
       intro ⟨b, u⟩ _
       simp [P.Insts.CoreOpsFunctionFnMutTuplePositionU64.call_mut,
         merkle.position.Position.as_u64])).collect (by
@@ -196,7 +196,7 @@ theorem multi_inputs.some {DI : commonware_cryptography.Digest D}
   dsimp only [alloc.vec.into_iter.IntoIter]
   simp only [Std.bind_ok, hloc1_eq, hpos1_eq]
   obtain ⟨sel, hsel_eq, hsel⟩ := spec_exists (((core.iter.traits.iterator.Iterator.Yields.sliceIter i).map
-    (fInst := merkle.formal.environment.proof.multi_inputs.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8 FI DI AE)
+    (fInst := merkle.formal.environment.proof.multi_inputs.closure_1.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationEShared1SliceU8 AI.FamilyInst DI AE)
     () (fun x => elemF (leafBytes_blanket ae) x.2) (by
       intro ⟨a, e⟩ _
       have he : AE.as_ref e = ok (elemF (leafBytes_blanket ae) e) := by
@@ -214,8 +214,8 @@ returns inputs on which `multi_root` over `FamilyNodes` returns a root that `eq`
 `root`, if `==` and `!=` say that each of the proof's digests equals itself (`hrefl`) and the proof
 lists the rebuilt digest wherever the two are compared (`hwit`). -/
 theorem verify_multi_inclusion.accepts {F H D E PT NT PHT : Type}
-    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
-    (ret : CryptoReturns FI CHI)
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : CryptoReturns AI CHI)
     (ne_ok : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne a b = ok v)
     {AE : core.convert.AsRef E (Slice Std.U8)} (ae : ∀ e, ∃ s, AE.as_ref e = ok s)
     (proof : merkle.proof.Proof F D) (hasher : merkle.hasher.Standard H)
@@ -223,10 +223,10 @@ theorem verify_multi_inclusion.accepts {F H D E PT NT PHT : Type}
     (hn : els.length < Std.Usize.max / 64)
     (L : alloc.vec.Vec Std.U64) (X : alloc.vec.Vec (Slice Std.U8)) (Q : alloc.vec.Vec Std.U64)
     (r : D)
-    (hmi : merkle.formal.environment.proof.multi_inputs FI CHI.DigestInst AE proof els =
+    (hmi : merkle.formal.environment.proof.multi_inputs AI.FamilyInst CHI.DigestInst AE proof els =
       ok (some (L, X, Q)))
     (hmr : merkle.formal.environment.proof.multi.multi_root
-      (NI FI (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI))
+      (NI AI (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI))
       (merkle.formal.environment.proof.LeafBytes.Blanket
         (Shared0T.Insts.CoreConvertAsRef (Slice.Insts.CoreConvertAsRefSlice Std.U8)))
       CHI.DigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst
@@ -245,15 +245,15 @@ theorem verify_multi_inclusion.accepts {F H D E PT NT PHT : Type}
         (leafBytes_blanket multi_bridge.aeS)
         { locations := L.deref, elements := X.deref, positions := Q.deref,
           digests := proof.digests.deref } l.val 0) :
-    merkle.proof.Proof.verify_multi_inclusion FI CHI.DigestInst
-      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI) AE proof
+    merkle.proof.Proof.verify_multi_inclusion AI.FamilyInst CHI.DigestInst
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI) AE proof
       hasher els root ⦃ b => b = true ⦄ := by
   have law := lawful (standard_returns ret) hasher
   have hroot : multi_bridge.RootSpec law proof.leaves proof.inactive_peaks := by
     intro peaks hne
     exact hash_root.standard_root.spec ret.toHashRoot hasher proof.leaves proof.inactive_peaks
       peaks hne
-  have h := multi_bridge.verify_multi_inclusion_of_multi_root law ret.eq ne_ok ret.empty ae proof
+  have h := multi_bridge.verify_multi_inclusion_of_multi_root law ret.family ret.eq ne_ok ret.empty ae proof
     els root hroot ne hn hmi hmr heq hrefl hwit
   exact (congrArg (fun x => x ⦃ b => b = true ⦄) h).mpr (by simp)
 

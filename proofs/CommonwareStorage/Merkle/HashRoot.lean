@@ -1,6 +1,7 @@
 module
 
 public import CommonwareStorage.Merkle.Root
+public import CommonwareStorage.Merkle.Assumed
 
 /-! # Production's root computation is the model of peak bagging
 
@@ -30,14 +31,9 @@ attribute [local reducible] merkle.location.Location merkle.position.Position
 
 /-- The functions of `Family` and cryptographic `Hasher` that the Merkle claims with `Standard<H>`
 call return: hypotheses that `claim%` grants. -/
-structure CryptoReturns {F H D PT NT PHT : Type _} (FI : merkle.Family F PT NT PHT)
+structure CryptoReturns {F H D PT NT PHT : Type _} (AI : assumed.AF F PT NT PHT)
     (CHI : commonware_cryptography.Hasher H D) : Prop where
-  max_leaves : ∃ v, FI.MAX_LEAVES = ok v
-  domain : ∃ v, FI.DOMAIN = ok v
-  next : ∀ it, ∃ v, FI.coreitertraitsiteratorIteratorSelf_peaks_tyPairPositionU32Inst.next it = ok v
-  location_to_position : ∀ l, ∃ v, FI.location_to_position l = ok v
-  peaks : ∀ p, ∃ v, FI.peaks p = ok v
-  children : ∀ p h, ∃ v, FI.children p h = ok v
+  family : assumed.Assumed AI
   hash : ∀ parts, ∃ d, CHI.hash parts = ok d
   eq : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.eq a b = ok v
   as_ref : ∀ d, ∃ s, CHI.DigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst.as_ref d = ok s
@@ -47,25 +43,23 @@ variable {F H D PT NT PHT : Type}
 
 /-! ## `Standard<H>` is lawful -/
 
-@[local step] theorem position_deref_spec {FI : merkle.Family F PT NT PHT}
+@[local step] theorem position_deref_spec {AI : assumed.AF F PT NT PHT}
     (p : merkle.position.Position F) :
-    merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref FI p ⦃ x => x = p.1 ⦄ := by
+    merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref AI.FamilyInst p ⦃ x => x = p.1 ⦄ := by
   obtain ⟨i, u⟩ := p; simp [merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref]
 
 /-- The loop of `FamilyNodes::peaks` returns: it stops once `MAX_PINNED_NODES` peaks are listed. -/
-theorem peaks_loop_returns {FI : merkle.Family F PT NT PHT}
-    (next : ∀ it, ∃ v,
-      FI.coreitertraitsiteratorIteratorSelf_peaks_tyPairPositionU32Inst.next it = ok v) :
+theorem peaks_loop_returns {AI : assumed.AF F PT NT PHT} :
     ∀ (m : Nat) (it : PT) (start : Std.U64) (peaks : alloc.vec.Vec element.Peak),
-      peaks.length + m = 64 →
-      FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop FI it start peaks
+      peaks.length + m = 64 → assumed.Iter AI (m + 1) it →
+      FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop AI it start peaks
         ⦃ _ => True ⦄ := by
   intro m
   induction m with
   | zero =>
-    intro it start peaks hm
+    intro it start peaks hm iter
     rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
-    obtain ⟨⟨o, it'⟩, ho⟩ := next it
+    obtain ⟨o, it', ho, node, iter'⟩ := iter.next (by omega)
     simp only [ho, bind_ok, uncurry_apply_pair]
     cases o with
     | none => simp
@@ -75,9 +69,9 @@ theorem peaks_loop_returns {FI : merkle.Family F PT NT PHT}
         simp [merkle.MAX_PINNED_NODES]; scalar_tac
       simp [this]
   | succ m ih =>
-    intro it start peaks hm
+    intro it start peaks hm iter
     rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
-    obtain ⟨⟨o, it'⟩, ho⟩ := next it
+    obtain ⟨o, it', ho, node, iter'⟩ := iter.next (by omega)
     simp only [ho, bind_ok, uncurry_apply_pair]
     cases o with
     | none => simp
@@ -85,6 +79,7 @@ theorem peaks_loop_returns {FI : merkle.Family F PT NT PHT}
       obtain ⟨pos, h⟩ := p
       have hlt : ¬(alloc.vec.Vec.len peaks >= merkle.MAX_PINNED_NODES) := by
         simp [merkle.MAX_PINNED_NODES]; scalar_tac
+      have iter' := iter' (by simp)
       simp [hlt]
       split
       · simp
@@ -96,35 +91,34 @@ theorem peaks_loop_returns {FI : merkle.Family F PT NT PHT}
 
 section Standard
 
-variable {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+variable {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
 
-theorem standard_hash_returns (ret : CryptoReturns FI CHI) (h : merkle.hasher.Standard H)
+theorem standard_hash_returns (ret : CryptoReturns AI CHI) (h : merkle.hasher.Standard H)
     (parts : Slice (Slice Std.U8)) :
-    ∃ d, merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher.hash FI CHI h parts =
+    ∃ d, merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher.hash AI.FamilyInst CHI h parts =
       ok d :=
   ret.hash parts
 
 theorem standard_root_bagging (h : merkle.hasher.Standard H) :
-    merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher.root_bagging FI CHI h =
+    merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher.root_bagging AI.FamilyInst CHI h =
       ok h.bagging := rfl
 
 /-- `FamilyNodes::peaks` returns on every leaf count. -/
-theorem nodes_peaks_returns (ret : CryptoReturns FI CHI)
+theorem nodes_peaks_returns (ret : CryptoReturns AI CHI)
     (nodes : merkle.formal.environment.proof.FamilyNodes F (merkle.hasher.Standard H))
     (leaves : Std.U64) :
-    ∃ o, (NI FI (SI FI CHI)).peaks nodes leaves = ok o := by
-  obtain ⟨m, hm⟩ := ret.max_leaves
-  obtain ⟨p, hp⟩ := ret.location_to_position (leaves, ())
-  obtain ⟨it, hit⟩ := ret.peaks p
-  obtain ⟨o, ho, -⟩ := spec_exists
-    (peaks_loop_returns ret.next 64 it 0#u64 (alloc.vec.Vec.new _) (by simp))
+    ∃ o, (NI AI (SI AI.FamilyInst CHI)).peaks nodes leaves = ok o := by
+  obtain ⟨m, hm⟩ := ret.family.max_leaves
   dsimp only
   unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks
     merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from
     merkle.location.Location.is_valid
   obtain ⟨m, _⟩ := m
   by_cases h : leaves.val ≤ m.val
-  · exact ⟨o, by
+  · obtain ⟨p, it, hp, hit, iter⟩ := ret.family.size (leaves, ()) _ hm h
+    obtain ⟨o, ho, -⟩ := spec_exists (peaks_loop_returns 64 it 0#u64 (alloc.vec.Vec.new _)
+      (by simp) (iter.mono (by omega)))
+    exact ⟨o, by
       simp [merkle.location.Location.new, merkle.location.Location.as_u64, hm, h, hp, hit, ho,
         core.result.Result.ok]⟩
   · exact ⟨none, by
@@ -132,22 +126,18 @@ theorem nodes_peaks_returns (ret : CryptoReturns FI CHI)
         core.result.Result.ok]⟩
 
 /-- The digests of `FamilyNodes` over `Standard<H>` are lawful. -/
-theorem standard_lawful (ret : CryptoReturns FI CHI) (hasher : merkle.hasher.Standard H) :
-    Lawful (NI FI (SI FI CHI))
+theorem standard_lawful (ret : CryptoReturns AI CHI) (hasher : merkle.hasher.Standard H) :
+    Lawful (NI AI (SI AI.FamilyInst CHI))
       CHI.DigestInst.commonware_utilssequenceArrayInst.coreconvertAsRefSelfSliceU8Inst
       ({ hasher, family := () } :
         merkle.formal.environment.proof.FamilyNodes F (merkle.hasher.Standard H)) where
-  children_ok p h := by
-    obtain ⟨⟨⟨l, _⟩, ⟨r, _⟩⟩, hv⟩ := ret.children (p, ()) h
-    exact ⟨(l, r), by
-      simp only [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.children,
-        merkle.position.Position.new, merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref,
-        bind_ok, uncurry_apply_pair, hv]⟩
+  children_ok p h := ret.family.nodes_children_returns
+    (HI := SI AI.FamilyInst CHI) { hasher, family := () } p h
   leaf_ok p e := by
     dsimp only
     unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.leaf_digest
     simp only [merkle.position.Position.new, bind_ok, uncurry_apply_pair]
-    change ∃ d, merkle.hasher.Hasher.leaf_digest.default (SI FI CHI) hasher (p, ()) e = ok d
+    change ∃ d, merkle.hasher.Hasher.leaf_digest.default (SI AI.FamilyInst CHI) hasher (p, ()) e = ok d
     unfold merkle.hasher.Hasher.leaf_digest.default
       merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref
     simp only [bind_ok, uncurry_apply_pair, lift]
@@ -158,7 +148,7 @@ theorem standard_lawful (ret : CryptoReturns FI CHI) (hasher : merkle.hasher.Sta
     dsimp only
     unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.node_digest
     simp only [merkle.position.Position.new, bind_ok, uncurry_apply_pair]
-    change ∃ d, merkle.hasher.Hasher.node_digest.default (SI FI CHI) hasher (p, ()) a b = ok d
+    change ∃ d, merkle.hasher.Hasher.node_digest.default (SI AI.FamilyInst CHI) hasher (p, ()) a b = ok d
     unfold merkle.hasher.Hasher.node_digest.default
       merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref
     simp only [bind_ok, uncurry_apply_pair, lift, hsa, hsb]
@@ -166,12 +156,12 @@ theorem standard_lawful (ret : CryptoReturns FI CHI) (hasher : merkle.hasher.Sta
   fold_ok a b := by
     obtain ⟨sa, hsa⟩ := ret.deref a
     obtain ⟨sb, hsb⟩ := ret.deref b
-    change ∃ d, merkle.hasher.Hasher.fold.default (SI FI CHI) hasher a b = ok d
+    change ∃ d, merkle.hasher.Hasher.fold.default (SI AI.FamilyInst CHI) hasher a b = ok d
     unfold merkle.hasher.Hasher.fold.default
     simp only [bind_ok, uncurry_apply_pair, lift, hsa, hsb]
     exact standard_hash_returns ret hasher _
   commit_ok n i f := by
-    obtain ⟨dom, hdom⟩ := ret.domain
+    obtain ⟨dom, hdom⟩ := ret.family.domain
     obtain ⟨sf, hsf⟩ := ret.deref f
     dsimp only
     unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.commit
@@ -273,21 +263,21 @@ end Models
 
 section Loops
 
-variable {HI : merkle.hasher.Hasher H F D PT NT PHT} {A : core.convert.AsRef D (Slice Std.U8)}
+variable {AI : assumed.AF F PT NT PHT} {HI : merkle.hasher.Hasher H F D PT NT PHT} {A : core.convert.AsRef D (Slice Std.U8)}
   {hasher : H}
-  (law : Lawful (NI HI.FamilyInst HI) A
+  (law : Lawful (NI AI HI) A
     ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
 
 theorem hasher_fold_eq (a b : D) : HI.fold hasher a b = ok (foldF law a b) :=
   Classical.choose_spec (law.fold_ok a b)
 
 theorem nodes_commit_eq (n : Std.U64) (i : Std.Usize) (f : D) :
-    (NI HI.FamilyInst HI).commit { hasher, family := () } n i f = ok (commitF law n i f) :=
+    (NI AI HI).commit { hasher, family := () } n i f = ok (commitF law n i f) :=
   Classical.choose_spec (law.commit_ok n i f)
 
 theorem backwardF_eq {b : merkle.Bagging} (hb : HI.root_bagging hasher = ok b) :
     backwardF law = match b with | .ForwardFold => false | .BackwardFold => true := by
-  have h : (NI HI.FamilyInst HI).backward { hasher, family := () } = ok (backwardF law) :=
+  have h : (NI AI HI).backward { hasher, family := () } = ok (backwardF law) :=
     Classical.choose_spec law.backward_ok
   dsimp only at h
   unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.backward at h
@@ -394,7 +384,7 @@ theorem reduce_eq (C : core.marker.Copy D) (s : Slice D) (i : Nat) :
       next_back_none s i (by simpa using h), h]
 
 /-- The main loop folds `k` more peaks, then the rest in the order of the bagging, and commits. -/
-theorem main_loop_eq (deref : ∀ d, ∃ s, HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.coreopsderefDerefSelfSliceU8Inst.deref d = ok s)
+theorem main_loop_eq (fam : AI.FamilyInst = HI.FamilyInst) (deref : ∀ d, ∃ s, HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.coreopsderefDerefSelfSliceU8Inst.deref d = ok s)
     {b : merkle.Bagging} (hb : HI.root_bagging hasher = ok b)
     {dom tag : Std.U8} (hdom : HI.FamilyInst.DOMAIN = ok dom) (htag : b.domain = ok tag)
     (leaves : merkle.location.Location F) (committed : Std.Usize) (s : Slice D) (k : Nat) :
@@ -417,7 +407,7 @@ theorem main_loop_eq (deref : ∀ d, ∃ s, HI.commonware_cryptographyDigestInst
     dsimp only at commit
     unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.commit
       at commit
-    simp only [hb, htag, hdom, bind_ok, uncurry_apply_pair, lift] at commit
+    simp only [hb, htag, fam, hdom, bind_ok, uncurry_apply_pair, lift] at commit
     rw [backwardF_eq law hb]
     unfold restN
     cases b with
@@ -469,7 +459,7 @@ theorem main_loop_eq (deref : ∀ d, ∃ s, HI.commonware_cryptographyDigestInst
       rw [dite_eq_right h]; rfl
 
 /-- The default `root_with_folded_peaks` computes `commitF` of `foldPeaksN` on nonempty peaks. -/
-theorem root_with_folded_peaks_default_eq
+theorem root_with_folded_peaks_default_eq (fam : AI.FamilyInst = HI.FamilyInst)
     (deref : ∀ d, ∃ s, HI.commonware_cryptographyDigestInst.commonware_utilssequenceArrayInst.coreopsderefDerefSelfSliceU8Inst.deref d = ok s)
     (bagging : ∃ b, HI.root_bagging hasher = ok b) (domain : ∃ d, HI.FamilyInst.DOMAIN = ok d)
     (leaves : merkle.location.Location F) (toFold committed : Std.Usize) (peaks : Slice D)
@@ -483,7 +473,7 @@ theorem root_with_folded_peaks_default_eq
   obtain ⟨tag, htag⟩ : ∃ tag, b.domain = ok tag := by cases b <;> exact ⟨_, rfl⟩
   unfold merkle.hasher.Hasher.root_with_folded_peaks.default
   simp only [hb, htag, hdom, into, bind_ok, uncurry_apply_pair, slice_next_some peaks 0 pos, lift]
-  rw [main_loop_eq law CI deref hb hdom htag leaves committed peaks (toFold.val - 1) _ (0 + 1) _
+  rw [main_loop_eq law CI fam deref hb hdom htag leaves committed peaks (toFold.val - 1) _ (0 + 1) _
     (by simp [core.num.Usize.saturating_sub_val_spec]) (by omega), foldPeaksN_eq law _ ne,
     Option.map_map]
   rfl
@@ -512,49 +502,49 @@ end Loops
 
 section Production
 
-variable {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+variable {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
 
 /-- `Standard<H>` does not override `root_with_folded_peaks`. -/
 theorem standard_root_with_folded_peaks_eq {I J : Type}
     (CI : core.iter.traits.collect.IntoIterator I D J)
     (DI : core.iter.traits.double_ended.DoubleEndedIterator J D) :
-    (SI FI CHI).root_with_folded_peaks CI DI =
-      merkle.hasher.Hasher.root_with_folded_peaks.default (SI FI CHI) CI DI := by
+    (SI AI.FamilyInst CHI).root_with_folded_peaks CI DI =
+      merkle.hasher.Hasher.root_with_folded_peaks.default (SI AI.FamilyInst CHI) CI DI := by
   with_unfolding_all rfl
 
 /-- `Standard<H>` does not override `root`. -/
 theorem standard_root_eq {I J : Type} (CI : core.iter.traits.collect.IntoIterator I D J)
     (EI : core.iter.traits.exact_size.ExactSizeIterator J D)
     (DI : core.iter.traits.double_ended.DoubleEndedIterator J D) :
-    (SI FI CHI).root CI EI DI = merkle.hasher.Hasher.root.default (SI FI CHI) CI EI DI := by
+    (SI AI.FamilyInst CHI).root CI EI DI = merkle.hasher.Hasher.root.default (SI AI.FamilyInst CHI) CI EI DI := by
   with_unfolding_all rfl
 
 /-- `Standard<H>::root_with_folded_peaks` commits to the peaks as `foldPeaksN` folds them. -/
-theorem standard_root_with_folded_peaks.spec (ret : CryptoReturns FI CHI)
+theorem standard_root_with_folded_peaks.spec (ret : CryptoReturns AI CHI)
     (hasher : merkle.hasher.Standard H) (leaves : merkle.location.Location F)
     (inactive_to_fold committed_inactive : Std.Usize) (peaks : Slice D) (ne : peaks.val ≠ []) :
-    (SI FI CHI).root_with_folded_peaks (II D) (DE D) hasher leaves inactive_to_fold
+    (SI AI.FamilyInst CHI).root_with_folded_peaks (II D) (DE D) hasher leaves inactive_to_fold
       committed_inactive peaks ⦃ o =>
         o = (foldPeaksN (standard_lawful ret hasher) peaks.val inactive_to_fold.val).map
           (commitF (standard_lawful ret hasher) leaves.1 committed_inactive) ⦄ := by
   rw [standard_root_with_folded_peaks_eq,
-    root_with_folded_peaks_default_eq (HI := SI FI CHI) (standard_lawful ret hasher) (II D)
-      ret.deref ⟨_, rfl⟩ ret.domain leaves inactive_to_fold committed_inactive peaks ne peaks rfl]
+    root_with_folded_peaks_default_eq (HI := SI AI.FamilyInst CHI) (standard_lawful ret hasher) (II D)
+      rfl ret.deref ⟨_, rfl⟩ ret.family.domain leaves inactive_to_fold committed_inactive peaks ne peaks rfl]
   simp
 
 /-- `Standard<H>::root` commits to the peaks as `foldPeaksN` folds them, and rejects a number of
 inactive peaks that `foldPeaksN` rejects. -/
-theorem standard_root.spec (ret : CryptoReturns FI CHI)
+theorem standard_root.spec (ret : CryptoReturns AI CHI)
     (hasher : merkle.hasher.Standard H) (leaves : merkle.location.Location F)
     (inactive_peaks : Std.Usize) (peaks : Slice D) (ne : peaks.val ≠ []) :
-    (SI FI CHI).root (II D) (ES D) (DE D) hasher leaves inactive_peaks peaks ⦃ r =>
+    (SI AI.FamilyInst CHI).root (II D) (ES D) (DE D) hasher leaves inactive_peaks peaks ⦃ r =>
       match (foldPeaksN (standard_lawful ret hasher) peaks.val inactive_peaks.val).map
           (commitF (standard_lawful ret hasher) leaves.1 inactive_peaks) with
       | some d => r = .Ok d
       | none => ∃ e, r = .Err e ⦄ := by
-  have h := root_with_folded_peaks_default_eq (HI := SI FI CHI) (standard_lawful ret hasher)
+  have h := root_with_folded_peaks_default_eq (HI := SI AI.FamilyInst CHI) (standard_lawful ret hasher)
     (core.iter.traits.collect.IntoIterator.Blanket (ES D).iteratorInst)
-    ret.deref ⟨_, rfl⟩ ret.domain leaves inactive_peaks inactive_peaks peaks ne _ rfl
+    rfl ret.deref ⟨_, rfl⟩ ret.family.domain leaves inactive_peaks inactive_peaks peaks ne _ rfl
   rw [← standard_root_with_folded_peaks_eq] at h
   obtain ⟨e, he⟩ := root_default_eq leaves inactive_peaks peaks _ h
   rw [standard_root_eq, he]

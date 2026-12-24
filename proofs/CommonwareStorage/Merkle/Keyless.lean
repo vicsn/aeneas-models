@@ -33,7 +33,7 @@ open commonware_storage.merkle.formal commonware_storage.merkle.formal.environme
 set_option allowUnsafeReducibility true in
 attribute [local reducible] merkle.location.Location
 
-variable {F H D PT NT PHT : Type _} {FI : merkle.Family F PT NT PHT}
+variable {F H D PT NT PHT : Type _} {AI : assumed.AF F PT NT PHT}
   {CHI : commonware_cryptography.Hasher H D}
 
 /-! ## The range verifier reads only the bytes of the elements its iterator yields -/
@@ -62,7 +62,7 @@ theorem Rel.bind {α β : Type _} {P : α → Prop} {Q : β → Prop} {m m' : Re
   rw [h3, Std.bind_ok]
   exact k a h4 y h2
 
-variable {F H D PT NT PHT : Type} {E T4 II : Type _} {FI : merkle.Family F PT NT PHT}
+variable {F H D PT NT PHT : Type} {E T4 II : Type _} {AI : assumed.AF F PT NT PHT}
   {HI : merkle.hasher.Hasher H F D PT NT PHT} (DI : commonware_cryptography.Digest D)
   (IInst : core.iter.traits.collect.IntoIterator T4 E II)
   (EInst : core.iter.traits.exact_size.ExactSizeIterator II E)
@@ -78,31 +78,31 @@ structure Same (I : core.iter.traits.iterator.Iterator II E) (LB LB' : merkle.pr
 
 variable {Good : II → Prop}
 
-theorem loop0_phantom : @merkle.proof.Proof.reconstruct_root_inner_loop0 F D H E T4 PT NT PHT II FI DI HI LB IInst EInst =
-    merkle.proof.Proof.reconstruct_root_inner_loop0 FI DI HI LB' IInst EInst := by
+theorem loop0_phantom : @merkle.proof.Proof.reconstruct_root_inner_loop0 F D H E T4 PT NT PHT II AI.FamilyInst DI HI LB IInst EInst =
+    merkle.proof.Proof.reconstruct_root_inner_loop0 AI.FamilyInst DI HI LB' IInst EInst := by
   with_unfolding_all rfl
 
-theorem loop1_loop0_phantom : @merkle.proof.Proof.reconstruct_root_inner_loop1_loop0 F D H E T4 PT NT PHT II FI DI HI LB IInst EInst =
-    merkle.proof.Proof.reconstruct_root_inner_loop1_loop0 FI DI HI LB' IInst EInst := by
+theorem loop1_loop0_phantom : @merkle.proof.Proof.reconstruct_root_inner_loop1_loop0 F D H E T4 PT NT PHT II AI.FamilyInst DI HI LB IInst EInst =
+    merkle.proof.Proof.reconstruct_root_inner_loop1_loop0 AI.FamilyInst DI HI LB' IInst EInst := by
   with_unfolding_all rfl
 
-theorem loop2_phantom : @merkle.proof.Proof.reconstruct_root_inner_loop2 F D H E T4 PT NT PHT II FI DI HI LB IInst EInst =
-    merkle.proof.Proof.reconstruct_root_inner_loop2 FI DI HI LB' IInst EInst := by
+theorem loop2_phantom : @merkle.proof.Proof.reconstruct_root_inner_loop2 F D H E T4 PT NT PHT II AI.FamilyInst DI HI LB IInst EInst =
+    merkle.proof.Proof.reconstruct_root_inner_loop2 AI.FamilyInst DI HI LB' IInst EInst := by
   with_unfolding_all rfl
 
-theorem loop3_loop0_phantom : @merkle.proof.Proof.reconstruct_root_inner_loop3_loop0 F D H E T4 PT NT PHT II FI DI HI LB IInst EInst =
-    merkle.proof.Proof.reconstruct_root_inner_loop3_loop0 FI DI HI LB' IInst EInst := by
+theorem loop3_loop0_phantom : @merkle.proof.Proof.reconstruct_root_inner_loop3_loop0 F D H E T4 PT NT PHT II AI.FamilyInst DI HI LB IInst EInst =
+    merkle.proof.Proof.reconstruct_root_inner_loop3_loop0 AI.FamilyInst DI HI LB' IInst EInst := by
   with_unfolding_all rfl
 
-theorem closure_phantom : @merkle.proof.Proof.reconstruct_root_inner.closure.Insts.CoreOpsFunctionFnOnceTupleErrorReconstructionError F D H E T4 PT NT PHT II FI DI HI LB IInst EInst =
-    merkle.proof.Proof.reconstruct_root_inner.closure.Insts.CoreOpsFunctionFnOnceTupleErrorReconstructionError FI DI HI LB' IInst EInst := rfl
+theorem closure_phantom : @merkle.proof.Proof.reconstruct_root_inner.closure.Insts.CoreOpsFunctionFnOnceTupleErrorReconstructionError F D H E T4 PT NT PHT II AI.FamilyInst DI HI LB IInst EInst =
+    merkle.proof.Proof.reconstruct_root_inner.closure.Insts.CoreOpsFunctionFnOnceTupleErrorReconstructionError AI.FamilyInst DI HI LB' IInst EInst := rfl
 
-theorem push_peak_phantom : @merkle.proof.Proof.reconstruct_root_inner.closure_1.Insts.CoreOpsFunctionFnMutTupleDTuple.call_mut F D H E T4 PT NT PHT II FI DI HI LB IInst EInst =
-    merkle.proof.Proof.reconstruct_root_inner.closure_1.Insts.CoreOpsFunctionFnMutTupleDTuple.call_mut FI DI HI LB' IInst EInst := rfl
+theorem push_peak_phantom : @merkle.proof.Proof.reconstruct_root_inner.closure_1.Insts.CoreOpsFunctionFnMutTupleDTuple.call_mut F D H E T4 PT NT PHT II AI.FamilyInst DI HI LB IInst EInst =
+    merkle.proof.Proof.reconstruct_root_inner.closure_1.Insts.CoreOpsFunctionFnMutTupleDTuple.call_mut AI.FamilyInst DI HI LB' IInst EInst := rfl
 
 /-- `Subtree::children` returns subtrees one lower. -/
 theorem children_height {t l r : merkle.proof.Subtree F}
-    (h : merkle.proof.Subtree.children FI t = ok (l, r)) :
+    (h : merkle.proof.Subtree.children AI.FamilyInst t = ok (l, r)) :
     l.height.val + 1 = t.height.val ∧ r.height.val + 1 = t.height.val := by
   unfold merkle.proof.Subtree.children at h
   obtain ⟨⟨lp, rp⟩, -, h⟩ := multi_bridge.bind_eq_ok h
@@ -126,8 +126,8 @@ theorem reconstruct_digest_congr {I : core.iter.traits.iterator.Iterator II E}
       (col : Option (alloc.vec.Vec (merkle.position.Position F × D))) (scr : alloc.vec.Vec Std.U8),
       t.height.val = n → Good it →
       Rel (fun x => Good x.2.1)
-        (merkle.proof.Subtree.reconstruct_digest FI HI I LB t hasher r it sibs c col scr)
-        (merkle.proof.Subtree.reconstruct_digest FI HI I LB' t hasher r it sibs c col scr) := by
+        (merkle.proof.Subtree.reconstruct_digest AI.FamilyInst HI I LB t hasher r it sibs c col scr)
+        (merkle.proof.Subtree.reconstruct_digest AI.FamilyInst HI I LB' t hasher r it sibs c col scr) := by
   intro n
   induction n with
   | zero =>
@@ -225,9 +225,9 @@ theorem loop1_congr (same : Same EInst.iteratorInst LB LB' Good) : ∀ (m : Nat)
       collected l1 r v v1 v2 v3 v4 v5 s o s1 a i1 sc scr,
     iter.slice.val.length - iter.i = m → Good it →
     Rel (fun _ => True)
-      (merkle.proof.Proof.reconstruct_root_inner_loop1 FI DI HI LB IInst EInst back back1 iter back2 back3 back4
+      (merkle.proof.Proof.reconstruct_root_inner_loop1 AI.FamilyInst DI HI LB IInst EInst back back1 iter back2 back3 back4
         l i hasher it collected l1 r v v1 v2 v3 v4 v5 s o s1 a i1 sc scr)
-      (merkle.proof.Proof.reconstruct_root_inner_loop1 FI DI HI LB' IInst EInst back back1 iter back2 back3 back4
+      (merkle.proof.Proof.reconstruct_root_inner_loop1 AI.FamilyInst DI HI LB' IInst EInst back back1 iter back2 back3 back4
         l i hasher it collected l1 r v v1 v2 v3 v4 v5 s o s1 a i1 sc scr) := by
   intro m
   induction m with
@@ -281,9 +281,9 @@ theorem loop3_congr (same : Same EInst.iteratorInst LB LB' Good) : ∀ (m : Nat)
       collected l1 r v v1 v2 v3 v4 v5 s o s1 a i1 sc scr,
     iter.slice.val.length - iter.i = m → Good it →
     Rel (fun _ => True)
-      (merkle.proof.Proof.reconstruct_root_inner_loop3 FI DI HI LB IInst EInst cb0 cb1 a0 i0 back back1 iter back2 back3 back4
+      (merkle.proof.Proof.reconstruct_root_inner_loop3 AI.FamilyInst DI HI LB IInst EInst cb0 cb1 a0 i0 back back1 iter back2 back3 back4
         l i hasher it collected l1 r v v1 v2 v3 v4 v5 s o s1 a i1 sc scr)
-      (merkle.proof.Proof.reconstruct_root_inner_loop3 FI DI HI LB' IInst EInst cb0 cb1 a0 i0 back back1 iter back2 back3 back4
+      (merkle.proof.Proof.reconstruct_root_inner_loop3 AI.FamilyInst DI HI LB' IInst EInst cb0 cb1 a0 i0 back back1 iter back2 back3 back4
         l i hasher it collected l1 r v v1 v2 v3 v4 v5 s o s1 a i1 sc scr) := by
   intro m
   induction m with
@@ -337,8 +337,8 @@ theorem reconstruct_root_inner_congr (same : Same EInst.iteratorInst LB LB' Good
     (col : Option (alloc.vec.Vec (merkle.position.Position F × D))) {it : II}
     (hit : IInst.into_iter elements = ok it) (good : Good it) :
     Rel (fun _ => True)
-      (merkle.proof.Proof.reconstruct_root_inner FI DI HI LB IInst EInst proof hasher start elements col)
-      (merkle.proof.Proof.reconstruct_root_inner FI DI HI LB' IInst EInst proof hasher start elements col) := by
+      (merkle.proof.Proof.reconstruct_root_inner AI.FamilyInst DI HI LB IInst EInst proof hasher start elements col)
+      (merkle.proof.Proof.reconstruct_root_inner AI.FamilyInst DI HI LB' IInst EInst proof hasher start elements col) := by
   unfold merkle.proof.Proof.reconstruct_root_inner
   simp only [hit, Std.bind_ok]
   rw [closure_phantom (LB := LB) (LB' := LB'), push_peak_phantom (LB := LB) (LB' := LB'),
@@ -579,7 +579,7 @@ end vec_buf
 
 /-- `WriteLeaf::as_bytes` on a fitting keyless operation reads the bytes `variable` gives, whatever
 the scratch buffer holds. -/
-theorem writeLeaf_as_bytes {F PT NT PHT : Type} {FI : merkle.Family F PT NT PHT} (put : VecPutSlice)
+theorem writeLeaf_as_bytes {F PT NT PHT : Type} {AI : assumed.AF F PT NT PHT} (put : VecPutSlice)
     (op : Op) (fit : Fits op) (op' : qmdb.keyless.operation.Operation F Raw)
     (hop : op' = match op with
       | .Append v => .Append v
@@ -587,8 +587,8 @@ theorem writeLeaf_as_bytes {F PT NT PHT : Type} {FI : merkle.Family F PT NT PHT}
       | .Commit (some m) f => .Commit (some m) (f, ()))
     (b : bytes.bytes.Bytes) (hb : b.data.val = encV op) (scratch : alloc.vec.Vec Std.U8) :
     (merkle.proof.WriteLeaf.Insts.Commonware_storageMerkleProofLeafBytes
-      (opVarEncodeInst FI).WriteInst).as_bytes op' scratch = ok (b.data.deref, b.data) := by
-  obtain ⟨sc, hsc, hv⟩ := spec_exists (vec_buf.write_op.spec FI put op fit op' hop)
+      (opVarEncodeInst AI.FamilyInst).WriteInst).as_bytes op' scratch = ok (b.data.deref, b.data) := by
+  obtain ⟨sc, hsc, hv⟩ := spec_exists (vec_buf.write_op.spec AI.FamilyInst put op fit op' hop)
   have : sc = b.data := (alloc.vec.Vec.eq_iff _ _).mpr (by rw [hv, hb])
   subst this
   show merkle.proof.WriteLeaf.Insts.Commonware_storageMerkleProofLeafBytes.as_bytes _ _ _ = _
@@ -1161,7 +1161,7 @@ private theorem range_root_eq {N E1 E2 : Type _} {HN : merkle.formal.environment
 /-- Production's public `ProofExt::verify` returns on a proof of a single keyless operation `op'`
 (encoding to `b`) at a leaf count with valid peaks, and accepts only if `range_root` on `[b]` returns
 `r` with `start < leaves` and `Accepts` for `b.data.deref`. -/
-theorem verify_ext_one.spec (put : VecPutSlice) (ret : surface.CryptoReturns FI CHI)
+theorem verify_ext_one.spec (put : VecPutSlice) (ret : surface.CryptoReturns AI CHI)
     (proof : merkle.proof.Proof F D) (start : merkle.location.Location F)
     (ops : Slice (qmdb.keyless.operation.Operation F Raw))
     (op : Op) (fit : Fits op)
@@ -1172,17 +1172,17 @@ theorem verify_ext_one.spec (put : VecPutSlice) (ret : surface.CryptoReturns FI 
       | .Commit (some m) f => .Commit (some m) (f, ()))
     (hone : ops.val = [op']) (hb : b.data.val = encV op)
     (root : D) (room : proof.digests.deref.length < Usize.max)
-    (hpeaks : range_bridge.PeaksValid FI
-      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI)
+    (hpeaks : range_bridge.PeaksValid AI
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI)
       ⟨(), merkle.Bagging.BackwardFold⟩ proof.leaves.1) :
-    merkle.proof.Proof.Insts.Commonware_storageQmdbVerifyProofExt.verify FI CHI.DigestInst CHI
-      (opVarEncodeInst FI)
+    merkle.proof.Proof.Insts.Commonware_storageQmdbVerifyProofExt.verify AI.FamilyInst CHI.DigestInst CHI
+      (opVarEncodeInst AI.FamilyInst)
       (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter _)
       (core.slice.iter.Iter.Insts.CoreIterTraitsExact_sizeExactSizeIteratorSharedT _)
       proof start ops root ⦃ acc => acc = true → ∃ r,
         merkle.formal.environment.proof.range.range_root
-          (FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes FI
-            (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI))
+          (FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes AI
+            (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI))
           (merkle.formal.environment.proof.LeafBytes.Blanket bytes.bytes.Bytes.Insts.CoreConvertAsRefSliceU8)
           ({ hasher := ⟨(), merkle.Bagging.BackwardFold⟩, family := () } :
             merkle.formal.environment.proof.FamilyNodes F (merkle.hasher.Standard H))
@@ -1231,7 +1231,7 @@ theorem verify_ext_one.spec (put : VecPutSlice) (ret : surface.CryptoReturns FI 
     have h1 := range_bridge.iter_next_none ops i (by omega)
     simp [EInst, it, core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next, h1]
   have same : Same EInst.iteratorInst
-      (merkle.proof.WriteLeaf.Insts.Commonware_storageMerkleProofLeafBytes (opVarEncodeInst FI).WriteInst)
+      (merkle.proof.WriteLeaf.Insts.Commonware_storageMerkleProofLeafBytes (opVarEncodeInst AI.FamilyInst).WriteInst)
       LB' (fun x => ∃ i, x = it i) := by
     constructor
     · rintro _ o it' ⟨i, rfl⟩ h
@@ -1274,8 +1274,8 @@ theorem verify_ext_one.spec (put : VecPutSlice) (ret : surface.CryptoReturns FI 
     (by rw [hels]; exact .step (next_some 0 (by decide)) (.done (next_none 1 (by decide)))) hpeaks
   obtain ⟨hrun', -⟩ := reconstruct_root_inner_congr CHI.DigestInst IInst EInst same proof hasher start
     (it 0) none (it := it 0) rfl ⟨0, rfl⟩ _ hrun
-  have hverify : merkle.proof.Proof.Insts.Commonware_storageQmdbVerifyProofExt.verify FI CHI.DigestInst CHI
-      (opVarEncodeInst FI)
+  have hverify : merkle.proof.Proof.Insts.Commonware_storageQmdbVerifyProofExt.verify AI.FamilyInst CHI.DigestInst CHI
+      (opVarEncodeInst AI.FamilyInst)
       (SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter _)
       (core.slice.iter.Iter.Insts.CoreIterTraitsExact_sizeExactSizeIteratorSharedT _)
       proof start ops root =
@@ -1332,9 +1332,9 @@ theorem verify_ext_one.spec (put : VecPutSlice) (ret : surface.CryptoReturns FI 
     exact (hp r).mp rfl
 
 set_option maxHeartbeats 4000000 in
-theorem value_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns FI CHI)
+theorem value_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI CHI)
     (input : claims.inputs.ValueBinding F D) :
-    claims.value_binding FI CHI input ⦃ r => r = true ⦄ := by
+    claims.value_binding AI CHI input ⦃ r => r = true ⦄ := by
   have sret := surface.standard_returns ret
   let hasher : merkle.hasher.Standard H := ⟨(), merkle.Bagging.BackwardFold⟩
   have law := surface.lawful sret hasher
@@ -1362,11 +1362,11 @@ theorem value_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns FI C
     simp [alloc.vec.Vec.len] at this
     simp [alloc.vec.Vec.deref]
     scalar_tac
-  obtain ⟨ba, hba_eq, hba⟩ := spec_exists (operation_encode_variable.spec FI oa (b_post.mp ‹_›))
-  obtain ⟨bb, hbb_eq, hbb⟩ := spec_exists (operation_encode_variable.spec FI ob (b1_post.mp ‹_›))
-  replace hba_eq : (opVarEncodeInst FI).encode o2 = ok ba := by
+  obtain ⟨ba, hba_eq, hba⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst oa (b_post.mp ‹_›))
+  obtain ⟨bb, hbb_eq, hbb⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst ob (b1_post.mp ‹_›))
+  replace hba_eq : (opVarEncodeInst AI.FamilyInst).encode o2 = ok ba := by
     rcases oa with v | ⟨_ | m, f⟩ <;> simpa [o2_post] using hba_eq
-  replace hbb_eq : (opVarEncodeInst FI).encode o3 = ok bb := by
+  replace hbb_eq : (opVarEncodeInst AI.FamilyInst).encode o3 = ok bb := by
     rcases ob with v | ⟨_ | m, f⟩ <;> simpa [o3_post] using hbb_eq
   simp only [alloc.vec.Vec.index, core.slice.index.SliceIndexRangeFullSlice,
     core.slice.index.SliceIndexRangeFullSlice.index, Std.bind_ok]
@@ -1426,9 +1426,9 @@ theorem value_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns FI C
   · simp
 
 set_option maxHeartbeats 4000000 in
-theorem commit_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns FI CHI)
+theorem commit_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI CHI)
     (input : claims.inputs.CommitBinding F D) :
-    claims.commit_binding FI CHI input ⦃ r => r = true ⦄ := by
+    claims.commit_binding AI CHI input ⦃ r => r = true ⦄ := by
   have sret := surface.standard_returns ret
   let hasher : merkle.hasher.Standard H := ⟨(), merkle.Bagging.BackwardFold⟩
   have law := surface.lawful sret hasher
@@ -1454,11 +1454,11 @@ theorem commit_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns FI 
       ‹¬pb.digests.deref.len = core.num.Usize.MAX› (UScalar.eq_of_val_eq (by simpa using e))
     simp at this
     scalar_tac
-  obtain ⟨ba, hba_eq, hba⟩ := spec_exists (operation_encode_variable.spec FI oa (b2_post.mp ‹_›))
-  obtain ⟨bb, hbb_eq, hbb⟩ := spec_exists (operation_encode_variable.spec FI ob (b3_post.mp ‹_›))
-  replace hba_eq : (opVarEncodeInst FI).encode o2 = ok ba := by
+  obtain ⟨ba, hba_eq, hba⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst oa (b2_post.mp ‹_›))
+  obtain ⟨bb, hbb_eq, hbb⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst ob (b3_post.mp ‹_›))
+  replace hba_eq : (opVarEncodeInst AI.FamilyInst).encode o2 = ok ba := by
     rcases oa with v | ⟨_ | m, f⟩ <;> simpa [o2_post] using hba_eq
-  replace hbb_eq : (opVarEncodeInst FI).encode o3 = ok bb := by
+  replace hbb_eq : (opVarEncodeInst AI.FamilyInst).encode o3 = ok bb := by
     rcases ob with v | ⟨_ | m, f⟩ <;> simpa [o3_post] using hbb_eq
   simp only [alloc.vec.Vec.index, core.slice.index.SliceIndexRangeFullSlice,
     core.slice.index.SliceIndexRangeFullSlice.index, Std.bind_ok]

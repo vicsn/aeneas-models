@@ -32,32 +32,32 @@ set_option allowUnsafeReducibility true in
 attribute [local reducible] merkle.location.Location merkle.position.Position
 
 variable {F H D E PT NT PHT : Type _}
-variable {FI : merkle.Family F PT NT PHT} {HI : merkle.hasher.Hasher H F D PT NT PHT}
+variable {AI : assumed.AF F PT NT PHT} {HI : merkle.hasher.Hasher H F D PT NT PHT}
 
 /-! ## The peaks the iterator yields -/
 
-/-- The run of the iterator of peaks `it` of `FI` yields the positions and heights of `peaks`, in
+/-- The run of the iterator of peaks `it` of `AI.FamilyInst` yields the positions and heights of `peaks`, in
 order, and then ends. -/
-inductive TraceL (FI : merkle.Family F PT NT PHT) : PT → List element.Peak → Prop
-  | done {it it' : PT} : (NX FI) it = ok (none, it') → TraceL FI it []
+inductive TraceL (AI : assumed.AF F PT NT PHT) : PT → List element.Peak → Prop
+  | done {it it' : PT} : (NX AI.FamilyInst) it = ok (none, it') → TraceL AI it []
   | step {it it' : PT} {p : merkle.position.Position F} {h : Std.U32} {pk : element.Peak}
       {rest : List element.Peak} :
-      (NX FI) it = ok (some (p, h), it') → pk.position = p.1 → pk.height = h →
-      TraceL FI it' rest → TraceL FI it (pk :: rest)
+      (NX AI.FamilyInst) it = ok (some (p, h), it') → assumed.IsNode AI p h.val → pk.position = p.1 → pk.height = h →
+      TraceL AI it' rest → TraceL AI it (pk :: rest)
 
 /-- A list of peaks that the loop of `FamilyNodes::peaks` returns extends the list it started
 with by the peaks the iterator yields. -/
-theorem peaks_loop.spec_list (next : ∀ it, ∃ v, (NX FI) it = ok v) :
+theorem peaks_loop.spec_list :
     ∀ (m : Nat) (it : PT) (start : Std.U64) (peaks : alloc.vec.Vec element.Peak),
-      peaks.length + m = 64 →
-      FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop FI it start peaks
-        ⦃ o => ∀ l, o = some l → ∃ rest, l.val = peaks.val ++ rest ∧ TraceL FI it rest ⦄ := by
+      peaks.length + m = 64 → assumed.Iter AI (m + 1) it →
+      FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop AI it start peaks
+        ⦃ o => ∀ l, o = some l → ∃ rest, l.val = peaks.val ++ rest ∧ TraceL AI it rest ⦄ := by
   intro m
   induction m with
   | zero =>
-    intro it start peaks hm
+    intro it start peaks hm iter
     rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
-    obtain ⟨⟨o, it'⟩, ho⟩ := next it
+    obtain ⟨o, it', ho, node, iter'⟩ := iter.next (by omega)
     simp only [ho, bind_ok]
     cases o with
     | none =>
@@ -69,9 +69,9 @@ theorem peaks_loop.spec_list (next : ∀ it, ∃ v, (NX FI) it = ok v) :
         simp [merkle.MAX_PINNED_NODES]; scalar_tac
       simp [this]
   | succ m ih =>
-    intro it start peaks hm
+    intro it start peaks hm iter
     rw [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks_loop]
-    obtain ⟨⟨o, it'⟩, ho⟩ := next it
+    obtain ⟨o, it', ho, node, iter'⟩ := iter.next (by omega)
     simp only [ho, bind_ok]
     cases o with
     | none =>
@@ -81,6 +81,7 @@ theorem peaks_loop.spec_list (next : ∀ it, ∃ v, (NX FI) it = ok v) :
       obtain ⟨pos, h⟩ := p
       have hlt : ¬(alloc.vec.Vec.len peaks >= merkle.MAX_PINNED_NODES) := by
         simp [merkle.MAX_PINNED_NODES]; scalar_tac
+      have iter' := iter' (by simp)
       simp [hlt]
       split
       · simp
@@ -91,7 +92,8 @@ theorem peaks_loop.spec_list (next : ∀ it, ∃ v, (NX FI) it = ok v) :
           omega
         · obtain ⟨rest, h1, h2⟩ := o_post _ ‹_›
           refine ⟨_ :: rest, ?_,
-            TraceL.step (pk := { position := i1, height := h, start := start }) ho ?_ rfl h2⟩
+            TraceL.step (pk := { position := i1, height := h, start := start }) ho
+              (node _ _ rfl) ?_ rfl h2⟩
           · rw [h1, peaks1_post]; simp
           · simp only
             rw [i1_post]
@@ -99,18 +101,18 @@ theorem peaks_loop.spec_list (next : ∀ it, ∃ v, (NX FI) it = ok v) :
 
 section Walk
 
-variable (ret : Returns FI HI)
+variable (ret : Returns AI HI)
 include ret
 
 /-- A leaf count at which `FamilyNodes::peaks` lists peaks gives the run of the iterator of peaks
 that yields them. -/
 theorem peaks_some_list (nodes : merkle.formal.environment.proof.FamilyNodes F H) (v : Std.U64)
     (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI nodes v =
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks AI HI nodes v =
       ok (some l))
     (size : merkle.position.Position F)
-    (hs : FI.location_to_position (v, ()) = ok size)
-    (it : PT) (hit : FI.peaks size = ok it) : TraceL FI it l.val := by
+    (hs : AI.FamilyInst.location_to_position (v, ()) = ok size)
+    (it : PT) (hit : AI.FamilyInst.peaks size = ok it) : TraceL AI it l.val := by
   unfold FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks at hp
   obtain ⟨r, hr, hrp⟩ := spec_exists (position_try_from.spec ret (v, ()))
   rw [location_new_eq, Std.bind_ok, hr] at hp
@@ -118,12 +120,15 @@ theorem peaks_some_list (nodes : merkle.formal.environment.proof.FamilyNodes F H
   | Err e => simp at hp
   | Ok s' =>
   simp only at hrp
+  obtain ⟨hrp, it1, hit1, iter⟩ := hrp
   rw [hs] at hrp
   simp only [Std.Result.ok.injEq] at hrp
   subst hrp
+  obtain rfl : it = it1 := by rw [hit] at hit1; simpa using hit1
   simp only [Std.bind_ok, core.result.Result.ok_Ok,
     core.option.Option.Insts.CoreOpsTry_traitTry.branch_some, hit] at hp
-  have h := peaks_loop.spec_list ret.next 64 it 0#u64 (alloc.vec.Vec.new _) (by simp)
+  have h := peaks_loop.spec_list 64 it 0#u64 (alloc.vec.Vec.new _) (by simp)
+    (iter.mono (by omega))
   rw [hp, Std.WP.spec_ok] at h
   obtain ⟨rest, h1, h2⟩ := h l rfl
   simpa [h1] using h2
@@ -131,21 +136,14 @@ theorem peaks_some_list (nodes : merkle.formal.environment.proof.FamilyNodes F H
 omit ret in
 /-- `childrenN` over `FamilyNodes` is the family's `children`. -/
 theorem childrenN_family (hasher : H) {A : core.convert.AsRef D (Slice Std.U8)}
-    (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
-    (p : merkle.position.Position F) (h : Std.U32) (lp rp : merkle.position.Position F)
-    (hc : FI.children p h = ok (lp, rp)) : childrenN law p.1 h.val = (lp.1, rp.1) := by
+    (law : Lawful (NI AI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
+    (p : merkle.position.Position F) (h : Std.U32) (h0 : h.val ≠ 0)
+    (node : assumed.IsNode AI p h.val) (lp rp : merkle.position.Position F)
+    (hc : AI.FamilyInst.children p h = ok (lp, rp)) : childrenN law p.1 h.val = (lp.1, rp.1) := by
   rw [childrenN_eq]
-  have e := children_eq law p.1 h
-  obtain ⟨i, u⟩ := p
-  simp only [FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes,
-    FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.children,
-    merkle.position.Position.new, merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref,
-    merkle.position.Position, Std.bind_ok] at e
-  rw [show ((i, ()) : merkle.position.Position F) = (i, u) from rfl, hc] at e
-  obtain ⟨a, _⟩ := lp
-  obtain ⟨b, _⟩ := rp
-  simp at e
-  simpa using e.symm
+  obtain ⟨p, ⟨⟩⟩ := p
+  have e := assumed.nodes_children_eq (HI := HI) { hasher, family := () } p h h0 node hc
+  simpa using (children_eq law p h).symm.trans e
 
 omit ret in
 /-- `Subtree::children` of a subtree of height `n + 1` whose leaves end by `u64::MAX`: the
@@ -153,8 +151,8 @@ family's children, two subtrees of height `n` that split its leaves. -/
 theorem subtree_children.full (t : merkle.proof.Subtree F) (n : Nat)
     (hh : t.height.val = n + 1) (h64 : n + 1 < 64)
     (hs : t.leaf_start.1.val + 2 ^ (n + 1) ≤ Std.U64.max) (lp rp : merkle.position.Position F)
-    (hc : FI.children t.pos t.height = ok (lp, rp)) :
-    merkle.proof.Subtree.children FI t ⦃ l r =>
+    (hc : AI.FamilyInst.children t.pos t.height = ok (lp, rp)) :
+    merkle.proof.Subtree.children AI.FamilyInst t ⦃ l r =>
       l.pos = lp ∧ r.pos = rp ∧ l.height.val = n ∧ r.height.val = n ∧
       l.leaf_start.1.val = t.leaf_start.1.val ∧
       r.leaf_start.1.val = t.leaf_start.1.val + 2 ^ n ⦄ := by
@@ -196,31 +194,31 @@ theorem takeWhile_splitN (L : List Std.U64) (s : Sorted L) (lo hi b : Nat) (le :
 `lo..hi` of the strictly ascending `L`, which it holds, appends the positions of the nodes
 `readsMN` lists. -/
 theorem collect_multi_siblings.reads (hasher : H) {A : core.convert.AsRef D (Slice Std.U8)}
-    (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
+    (law : Lawful (NI AI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
     (el : Nat → Slice Std.U8) (L : List Std.U64) (sL : Sorted L) :
     ∀ (n : Nat) (t : merkle.proof.Subtree F) (locs : Slice (merkle.location.Location F))
       (out : alloc.vec.Vec (merkle.position.Position F)) (lo hi : Nat),
-      t.height.val = n → n < 64 → t.leaf_start.1.val + 2 ^ n ≤ Std.U64.max →
+      assumed.IsNode AI t.pos n → t.height.val = n → n < 64 → t.leaf_start.1.val + 2 ^ n ≤ Std.U64.max →
       locs.val.map (fun x => x.1) = (L.drop lo).take (hi - lo) → lo < hi → hi ≤ L.length →
       (∀ j (hj : j < L.length), lo ≤ j → j < hi →
         t.leaf_start.1.val ≤ (L[j]'hj).val ∧ (L[j]'hj).val < t.leaf_start.1.val + 2 ^ n) →
       out.length + n * (hi - lo) ≤ Std.Usize.max →
-      merkle.proof.Subtree.collect_multi_siblings_by FI (locIdFn FI) t locs () out ⦃ out' =>
+      merkle.proof.Subtree.collect_multi_siblings_by AI.FamilyInst (locIdFn AI) t locs () out ⦃ out' =>
         out'.val.map (fun x => x.1) = out.val.map (fun x => x.1) ++
           (readsMN law el L t.pos.1 n t.leaf_start.1.val lo hi).map Prod.fst ⦄ := by
   intro n
   induction n with
   | zero =>
-    intro t locs out lo hi hh _ _ _ _ _ _ _
+    intro t locs out lo hi _ hh _ _ _ _ _ _ _
     rw [merkle.proof.Subtree.collect_multi_siblings_by]
     have : t.height = 0#u32 := by apply UScalar.eq_of_val_eq; simpa using hh
     simp [this, readsMN]
   | succ n ih =>
-    intro t locs out lo hi hh h64 hs hlocs hlh hhi hin hout
+    intro t locs out lo hi node hh h64 hs hlocs hlh hhi hin hout
     rw [merkle.proof.Subtree.collect_multi_siblings_by]
     have : ¬ t.height = 0#u32 := fun e => by rw [e] at hh; simp at hh
     simp only [this, ite_false]
-    obtain ⟨⟨lp, rp⟩, hc⟩ := ret.children t.pos t.height
+    obtain ⟨lp, rp, hc, nl, nr⟩ := ret.family.children t.pos t.height n hh node
     have hpow : 2 ^ (n + 1) = 2 ^ n + 2 ^ n := by rw [pow_succ]; omega
     have hpos : 0 < 2 ^ n := Nat.two_pow_pos n
     have hlen : locs.val.length = hi - lo := by
@@ -235,17 +233,20 @@ theorem collect_multi_siblings.reads (hasher : H) {A : core.convert.AsRef D (Sli
       simp only [Option.map_some, show k < hi - lo from by omega, ite_true,
         Option.some.injEq] at e
       exact e
-    have hch := childrenN_family hasher law t.pos t.height lp rp hc
+    have hch := childrenN_family hasher law t.pos t.height (by omega)
+      (by rw [hh]; exact node) lp rp hc
     rw [hh] at hch
     obtain ⟨⟨left, right⟩, hlr, hlrp⟩ := spec_exists (subtree_children.full t n hh h64 hs lp rp hc)
     obtain ⟨hlp, hrp, hlh', hrh', hls, hrs⟩ := hlrp
+    rw [← hlp] at nl
+    rw [← hrp] at nr
     rw [hlr, Std.bind_ok]
     have bd := splitN_bounds L lo hi (t.leaf_start.1.val + 2 ^ n) (by omega)
     have P := splitN_part L sL lo hi (t.leaf_start.1.val + 2 ^ n) (by omega) hhi
     generalize hm : splitN L lo hi (t.leaf_start.1.val + 2 ^ n) = m at bd P
     step with core.slice.Slice.partition_point.spec
       (merkle.proof.Subtree.collect_multi_siblings_by.closure.Insts.CoreOpsFunctionFnMutTupleShared2TBool
-        FI (locIdFn FI)) locs ((), right.leaf_start) (fun x => decide (x.1.val < right.leaf_start.1.val))
+        AI.FamilyInst (locIdFn AI)) locs ((), right.leaf_start) (fun x => decide (x.1.val < right.leaf_start.1.val))
       (by
         intro x _
         simp only [merkle.proof.Subtree.collect_multi_siblings_by.closure.Insts.CoreOpsFunctionFnMutTupleShared2TBool,
@@ -321,7 +322,7 @@ theorem collect_multi_siblings.reads (hasher : H) {A : core.convert.AsRef D (Sli
         · exact absurd (hb2.mp rfl) (by simp only [Slice.length] at *; omega)
       subst hb'
       simp only [Bool.false_eq_true, ite_false, h1, ite_true]
-      step with ih left ll out lo m hlh' (by omega) hsl hllm h1 (by omega) inL
+      step with ih left ll out lo m nl hlh' (by omega) hsl hllm h1 (by omega) inL
         (by rw [hA]; have := r1 h1; simp only [alloc.vec.Vec.length] at *; omega) as ⟨ out1, ho1 ⟩
       have hl1 := congrArg List.length ho1
       simp only [List.length_map, List.length_append] at hl1
@@ -342,7 +343,7 @@ theorem collect_multi_siblings.reads (hasher : H) {A : core.convert.AsRef D (Sli
         have ho3' : out3.val.map (fun x => x.1) = out1.val.map (fun x => x.1) ++ [lp.1] := by
           rw [ho3]; simp [hlp]
         have r2' := r2 h2
-        step with ih right rl out3 m hi hrh' (by omega) hsr hrlm h2 hhi inR
+        step with ih right rl out3 m hi nr hrh' (by omega) hsr hrlm h2 hhi inR
           (by rw [hB]; simp only [alloc.vec.Vec.length] at *; omega) as ⟨ out2, ho2 ⟩
         have hl2 := congrArg List.length ho2
         simp only [List.length_map, List.length_append] at hl2
@@ -382,7 +383,7 @@ theorem collect_multi_siblings.reads (hasher : H) {A : core.convert.AsRef D (Sli
       step as ⟨ out3, ho3 ⟩
       have hl3 : out3.val.length = out.val.length + 1 := by rw [ho3]; simp
       have r2' := r2 h2
-      step with ih right rl out3 m hi hrh' (by omega) hsr hrlm h2 hhi inR
+      step with ih right rl out3 m hi nr hrh' (by omega) hsr hrlm h2 hhi inR
         (by rw [hB]; simp only [alloc.vec.Vec.length] at *; omega) as ⟨ out2, ho2 ⟩
       rw [ho2, ho3, hlp, hrp, hrs]
       simp
@@ -392,12 +393,12 @@ theorem collect_multi_siblings.reads (hasher : H) {A : core.convert.AsRef D (Sli
 locations of the strictly ascending `L` from `lo` on, which lie in those peaks, appends the
 positions of the nodes `peakReadsN` lists. -/
 theorem multi_proof_positions_loop.reads (hasher : H) {A : core.convert.AsRef D (Slice Std.U8)}
-    (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
+    (law : Lawful (NI AI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
     (el : Nat → Slice Std.U8) (L : List Std.U64) (sL : Sorted L) (leaves : Nat)
     (locations : Slice (merkle.location.Location F))
     (hL : locations.val.map (fun x => x.1) = L) (hLne : L.length ≠ 0) {it : PT}
     {peaks : List element.Peak}
-    (tr : TraceL FI it peaks) :
+    (tr : TraceL AI it peaks) :
     ∀ (positions : alloc.vec.Vec (merkle.position.Position F))
       (remaining : Slice (merkle.location.Location F)) (leaf_start : merkle.location.Location F)
       (lo : Nat),
@@ -406,7 +407,7 @@ theorem multi_proof_positions_loop.reads (hasher : H) {A : core.convert.AsRef D 
       (∀ j (hj : j < L.length), lo ≤ j →
         leaf_start.1.val ≤ (L[j]'hj).val ∧ (L[j]'hj).val < leaves) →
       positions.length + 63 * (L.length - lo) + peaks.length ≤ Std.Usize.max →
-      merkle.proof.multi_proof_positions_by_loop0_loop0 FI (locIdFn FI) it locations () positions remaining
+      merkle.proof.multi_proof_positions_by_loop0_loop0 AI.FamilyInst (locIdFn AI) it locations () positions remaining
         leaf_start ⦃ r => r.val.map (fun x => x.1) = positions.val.map (fun x => x.1) ++
           (peakReadsN law el L peaks lo).map Prod.fst ⦄ := by
   induction tr with
@@ -414,7 +415,7 @@ theorem multi_proof_positions_loop.reads (hasher : H) {A : core.convert.AsRef D 
     intro positions remaining leaf_start lo _ _ _ _ _
     rw [merkle.proof.multi_proof_positions_by_loop0_loop0]
     simp [ho, peakReadsN]
-  | @step it it' p h pk rest ho hpos hh tr ih =>
+  | @step it it' p h pk rest ho node hpos hh tr ih =>
     intro positions remaining leaf_start lo hv hrem hlo hin hroom
     simp only [List.length_cons] at hroom
     rw [merkle.proof.multi_proof_positions_by_loop0_loop0]
@@ -440,7 +441,7 @@ theorem multi_proof_positions_loop.reads (hasher : H) {A : core.convert.AsRef D 
     generalize hm : splitN L lo L.length (leaf_start.1.val + 2 ^ h.val) = m at bd P
     step with core.slice.Slice.partition_point.spec
       (merkle.proof.multi_proof_positions_by.closure_1.Insts.CoreOpsFunctionFnMutTupleShared2TBool
-        FI (locIdFn FI)) remaining ((), ls1) (fun x => decide (x.1.val < ls1.1.val))
+        AI.FamilyInst (locIdFn AI)) remaining ((), ls1) (fun x => decide (x.1.val < ls1.1.val))
       (by
         intro x _
         simp only [merkle.proof.multi_proof_positions_by.closure_1.Insts.CoreOpsFunctionFnMutTupleShared2TBool,
@@ -494,7 +495,7 @@ theorem multi_proof_positions_loop.reads (hasher : H) {A : core.convert.AsRef D 
       subst hb'
       simp only [Bool.false_eq_true, ite_false, h1, ite_true]
       step with collect_multi_siblings.reads ret hasher law el L sL h.val
-        { pos := p, height := h, leaf_start } sel positions lo m rfl hh64 (by simp only; omega)
+        { pos := p, height := h, leaf_start } sel positions lo m node rfl hh64 (by simp only; omega)
         hselm h1 bd.2
         (fun j hj h2 h3 => by
           simp only
@@ -558,20 +559,21 @@ theorem multi_proof_positions_loop.reads (hasher : H) {A : core.convert.AsRef D 
 gives its size. -/
 theorem peaks_some_size (nodes : merkle.formal.environment.proof.FamilyNodes F H) (v : Std.U64)
     (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI nodes v =
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks AI HI nodes v =
       ok (some l)) :
-    ∃ mx s, FI.MAX_LEAVES = ok mx ∧ v.val ≤ mx.1.val ∧ FI.location_to_position (v, ()) = ok s ∧
-      merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from FI (v, ()) =
+    ∃ mx s, AI.FamilyInst.MAX_LEAVES = ok mx ∧ v.val ≤ mx.1.val ∧ AI.FamilyInst.location_to_position (v, ()) = ok s ∧
+      (∃ it, AI.FamilyInst.peaks s = ok it) ∧
+      merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from AI.FamilyInst (v, ()) =
         ok (.Ok s) := by
-  obtain ⟨mx, hm⟩ := ret.max_leaves
-  obtain ⟨s, hs⟩ := ret.location_to_position (v, ())
+  obtain ⟨mx, hm⟩ := ret.family.max_leaves
   by_cases hv : v.val ≤ mx.1.val
-  · refine ⟨mx, s, hm, hv, hs, ?_⟩
+  · obtain ⟨s, it, hs, hit, -⟩ := ret.family.size (v, ()) mx hm hv
+    refine ⟨mx, s, hm, hv, hs, ⟨it, hit⟩, ?_⟩
     unfold merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from
       merkle.location.Location.is_valid
     simp [hm, location_as_u64_eq, hs, hv]
   · exfalso
-    have htf : merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from FI (v, ()) =
+    have htf : merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from AI.FamilyInst (v, ()) =
         ok (.Err (merkle.Error.LocationOverflow (v, ()))) := by
       unfold merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from
         merkle.location.Location.is_valid
@@ -582,7 +584,7 @@ theorem peaks_some_size (nodes : merkle.formal.environment.proof.FamilyNodes F H
 
 omit ret in
 theorem location_eq_eq (a b : merkle.location.Location F) :
-    merkle.location.Location.Insts.CoreCmpPartialEqLocation.eq FI a b = ok (decide (a.1 = b.1)) := by
+    merkle.location.Location.Insts.CoreCmpPartialEqLocation.eq AI.FamilyInst a b = ok (decide (a.1 = b.1)) := by
   obtain ⟨a, _⟩ := a; obtain ⟨b, _⟩ := b
   simp [merkle.location.Location.Insts.CoreCmpPartialEqLocation.eq]
 
@@ -592,9 +594,9 @@ theorem check_bounds_ok
     (c : merkle.proof.multi_proof_positions_by.closure F (merkle.location.Location F)
       (merkle.proof.multi_proof_positions.closure F PT NT PHT) PT NT PHT)
     (l : merkle.location.Location F) (mx : merkle.location.Location F)
-    (hm : FI.MAX_LEAVES = ok mx) (h1 : l.1.val + 1 ≤ c.1.val) (h2 : c.1.val ≤ mx.1.val) :
+    (hm : AI.FamilyInst.MAX_LEAVES = ok mx) (h1 : l.1.val + 1 ≤ c.1.val) (h2 : c.1.val ≤ mx.1.val) :
     merkle.proof.multi_proof_positions_by.closure.Insts.CoreOpsFunctionFnTupleLocationResultTupleError.call
-      FI (locIdFn FI) c l = ok (.Ok ()) := by
+      AI.FamilyInst (locIdFn AI) c l = ok (.Ok ()) := by
   unfold merkle.proof.multi_proof_positions_by.closure.Insts.CoreOpsFunctionFnTupleLocationResultTupleError.call
     merkle.location.Location.checked_add
   obtain ⟨i, u⟩ := l
@@ -619,19 +621,19 @@ theorem check_bounds_ok
 
 /-- The end of `multi_proof_positions`: the walk over the peaks, then the sort. -/
 theorem positions_tail.reads (hasher : H) {A : core.convert.AsRef D (Slice Std.U8)}
-    (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
+    (law : Lawful (NI AI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
     (el : Nat → Slice Std.U8) (locations : Slice (merkle.location.Location F)) (L : List Std.U64)
     (hL : locations.val.map (fun x => x.1) = L) (sL : Sorted L) (hLne : L.length ≠ 0)
-    (leaves : Nat) (l : List element.Peak) (it : PT) (trl : TraceL FI it l)
+    (leaves : Nat) (l : List element.Peak) (it : PT) (trl : TraceL AI it l)
     (hvalid : ValidFrom l 0 leaves) (hsmall : l.length ≤ 64)
     (hin : ∀ j (hj : j < L.length), (L[j]'hj).val < leaves)
     (hmax : 63 * L.length + 64 ≤ Std.Usize.max)
     (leaf_start : merkle.location.Location F) (hls : leaf_start.1 = 0#u64) :
     (do
-      let positions ← merkle.proof.multi_proof_positions_by_loop0_loop0 FI (locIdFn FI) it locations ()
+      let positions ← merkle.proof.multi_proof_positions_by_loop0_loop0 AI.FamilyInst (locIdFn AI) it locations ()
         (alloc.vec.Vec.new (merkle.position.Position F)) locations leaf_start
       let (s, deref_mut_back) ← lift (alloc.vec.Vec.deref_mut positions)
-      let s1 ← core.slice.Slice.sort_unstable (merkle.position.Position.Insts.CoreCmpOrd FI) s
+      let s1 ← core.slice.Slice.sort_unstable (merkle.position.Position.Insts.CoreCmpOrd AI.FamilyInst) s
       ok (core.result.Result.Ok (E := merkle.Error F) (deref_mut_back s1))) ⦃ r =>
         ∃ ps, r = .Ok ps ∧
           (ps.val.map (fun x => x.1)).Perm ((peakReadsN law el L l 0).map Prod.fst) ∧
@@ -656,11 +658,12 @@ theorem positions_tail.reads (hasher : H) {A : core.convert.AsRef D (Slice Std.U
 /-- The check of the locations of `multi_proof_positions` accepts strictly ascending locations
 inside a valid leaf count, and the walk over the peaks follows. -/
 theorem multi_proof_positions_loop0.reads (hasher : H) {A : core.convert.AsRef D (Slice Std.U8)}
-    (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
+    (law : Lawful (NI AI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
     (el : Nat → Slice Std.U8) (leaves : merkle.location.Location F)
     (locations : Slice (merkle.location.Location F)) (size : merkle.position.Position F)
-    (l : List element.Peak) (mx : merkle.location.Location F) (hm : FI.MAX_LEAVES = ok mx)
-    (hlm : leaves.1.val ≤ mx.1.val) (tr : ∀ it, FI.peaks size = ok it → TraceL FI it l)
+    (l : List element.Peak) (mx : merkle.location.Location F) (hm : AI.FamilyInst.MAX_LEAVES = ok mx)
+    (hlm : leaves.1.val ≤ mx.1.val) (hpk : ∃ it, AI.FamilyInst.peaks size = ok it)
+    (tr : ∀ it, AI.FamilyInst.peaks size = ok it → TraceL AI it l)
     (hvalid : ValidFrom l 0 leaves.1.val) (hsmall : l.length ≤ 64)
     (hmax : 63 * locations.length + 64 ≤ Std.Usize.max) (hne : locations.length ≠ 0)
     (hasc : AscFrom (locations.val.map (fun x => x.1)) 0)
@@ -671,7 +674,7 @@ theorem multi_proof_positions_loop0.reads (hasher : H) {A : core.convert.AsRef D
       (∀ (h : iter.i < iter.slice.val.length),
         previous.1.val < (iter.slice.val[iter.i]'h).1.val) →
       (∀ x ∈ iter.slice.val, x.1.val < leaves.1.val) →
-      merkle.proof.multi_proof_positions_by_loop0 FI (locIdFn FI) iter leaves locations () size previous ⦃ r =>
+      merkle.proof.multi_proof_positions_by_loop0 AI.FamilyInst (locIdFn AI) iter leaves locations () size previous ⦃ r =>
         ∃ ps, r = .Ok ps ∧
           (ps.val.map (fun x => x.1)).Perm
             ((peakReadsN law el (locations.val.map (fun x => x.1)) l 0).map Prod.fst) ∧
@@ -731,22 +734,22 @@ theorem multi_proof_positions_loop0.reads (hasher : H) {A : core.convert.AsRef D
 `FamilyNodes::peaks` lists peaks that tile the leaves: the positions of the nodes `peakReadsN`
 lists, sorted. -/
 theorem multi_proof_positions.reads (hasher : H) {A : core.convert.AsRef D (Slice Std.U8)}
-    (law : Lawful (NI FI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
+    (law : Lawful (NI AI HI) A ({ hasher, family := () } : merkle.formal.environment.proof.FamilyNodes F H))
     (el : Nat → Slice Std.U8) (leaves : merkle.location.Location F)
     (locations : Slice (merkle.location.Location F)) (l : alloc.vec.Vec element.Peak)
-    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI HI
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks AI HI
       { hasher, family := () } leaves.1 = ok (some l))
     (hvalid : ValidFrom l.val 0 leaves.1.val) (hsmall : l.length ≤ 64)
     (hn : locations.length < Std.Usize.max / 64) (hne : locations.length ≠ 0)
     (hasc : AscFrom (locations.val.map (fun x => x.1)) 0)
     (hin : ∀ x ∈ locations.val, x.1.val < leaves.1.val) :
-    merkle.proof.multi_proof_positions FI leaves locations ⦃ r =>
+    merkle.proof.multi_proof_positions AI.FamilyInst leaves locations ⦃ r =>
       ∃ ps, r = .Ok ps ∧
         (ps.val.map (fun x => x.1)).Perm
           ((peakReadsN law el (locations.val.map (fun x => x.1)) l.val 0).map Prod.fst) ∧
         (ps.val.map (fun x => x.1)).Pairwise (fun a b => a.val ≤ b.val) ⦄ := by
   have hmax : 63 * locations.length + 64 ≤ Std.Usize.max := by omega
-  obtain ⟨mx, size, hm, hlm, hsz, htf⟩ := peaks_some_size ret _ leaves.1 l hp
+  obtain ⟨mx, size, hm, hlm, hsz, hpk, htf⟩ := peaks_some_size ret _ leaves.1 l hp
   obtain ⟨v, u⟩ := leaves
   unfold merkle.proof.multi_proof_positions merkle.proof.multi_proof_positions_by
   step with core.slice.Slice.split_first.spec locations as ⟨ o, ho1, ho2 ⟩
@@ -766,7 +769,7 @@ theorem multi_proof_positions.reads (hasher : H) {A : core.convert.AsRef D (Slic
       Std.bind_ok]
     have hcb := check_bounds_ok (v, ()) first mx hm (by simpa using hf) hlm
     step with (show merkle.proof.multi_proof_positions_by.closure.Insts.CoreOpsFunctionFnTupleLocationResultTupleError.call
-      FI (locIdFn FI) (v, ()) first ⦃ r => r = .Ok () ⦄ by rw [hcb]; simp) as ⟨ r, hr ⟩
+      AI.FamilyInst (locIdFn AI) (v, ()) first ⦃ r => r = .Ok () ⦄ by rw [hcb]; simp) as ⟨ r, hr ⟩
     subst hr
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, htf]
     simp only [SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter,
@@ -776,7 +779,7 @@ theorem multi_proof_positions.reads (hasher : H) {A : core.convert.AsRef D (Slic
       intro j hj _
       have := hasc (j + 1) (by rw [hlv]; simpa using hj) (by omega)
       simpa [hlv] using this
-    refine multi_proof_positions_loop0.reads ret hasher law el (v, ()) locations size l.val mx hm hlm
+    refine multi_proof_positions_loop0.reads ret hasher law el (v, ()) locations size l.val mx hm hlm hpk
       (fun it hit => peaks_some_list ret _ v l hp size hsz it hit) hvalid hsmall hmax hne hasc hin
       rest.length ({ slice := rest, i := 0 } : core.slice.iter.Iter _) first (by simp)
       (by simpa using hascr) ?_ ?_

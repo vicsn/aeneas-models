@@ -135,12 +135,12 @@ theorem elemOf_bytes {AE : merkle.formal.environment.proof.LeafBytes E}
 
 set_option maxHeartbeats 4000000 in
 theorem multi_completeness_true {F H D E PT NT PHT : Type}
-    {FI : merkle.Family F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
-    {AE : core.convert.AsRef E (Slice Std.U8)} (ret : surface.CryptoReturns FI CHI)
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    {AE : core.convert.AsRef E (Slice Std.U8)} (ret : surface.CryptoReturns AI CHI)
     (ne_ok : ∀ a b, ∃ v, CHI.DigestInst.commonware_utilssequenceArrayInst.SpanInst.corecmpOrdInst.eqInst.partialEqInst.ne a b = ok v)
     (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (hasher : merkle.hasher.Standard H)
     (input : claims.inputs.MultiCompleteness F E) :
-    claims.multi_completeness FI CHI AE hasher input ⦃ r => r = true ⦄ := by
+    claims.multi_completeness AI CHI AE hasher input ⦃ r => r = true ⦄ := by
   have sret := surface.standard_returns ret
   have law := surface.lawful sret hasher
   have eq_ok := ret.eq
@@ -216,8 +216,8 @@ theorem multi_completeness_true {F H D E PT NT PHT : Type}
       Slice.from (chosen.val.map Prod.fst) (by simp)
     have hSv : S.val = chosen.val.map Prod.fst := Slice.from_val _ _
     have hSL : S.val.map (fun x => x.1) = L := by rw [hSv, List.map_map]; rfl
-    have hpk' : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks FI
-        (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher FI CHI)
+    have hpk' : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks AI
+        (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI)
         { hasher, family := () } leaves = ok (some peaks) := by
       rw [← hpk]; exact Classical.choose_spec (law.peaks_ok leaves)
     obtain ⟨r0, hr0, hps⟩ := spec_exists (surface.multi_proof_positions.reads sret hasher law el
