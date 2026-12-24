@@ -602,4 +602,32 @@ theorem exclusion_complete_true
           scalar_tac
     · simp [hbt]
 
+/-- A commit's exclusion is accepted exactly when its operation proof authenticates the commit whose
+floor is its own location. -/
+theorem commit_excludes_at_own_floor_true
+    {F V D H CP PT NT PHT Val VCfg : Type _}
+    (GI : merkle.Graftable F CP PT NT PHT)
+    (VI : qmdb.value.ValueEncoding V Val VCfg)
+    (DI : commonware_cryptography.Digest D)
+    (HI : commonware_cryptography.Hasher H D)
+    (EI : commonware_codec.codec.Encode (qmdb.any.operation.Operation F
+      (qmdb.any.operation.update.ordered.Update Key64 Val) Key64 Val))
+    (ext : Externals)
+    (hclone : ∀ x, ∃ y, VI.corecloneCloneInst1.clone x = ok y)
+    (hver : ∀ p o r, ∃ b, (ext.qmdb_current_proof_operation_Proof_verify GI DI
+      (Array.Insts.CoreConvertAsRefSlice Std.U8 1#usize) HI EI) p o r = ok b)
+    (op_proof : qmdb.current.proof.operation.Proof F D (Array Std.U8 1#usize) CP PT NT PHT)
+    (root : D) (metadata : Option Val) (input : claims.inputs.CommitExcludesAtOwnFloor) :
+    claims.commit_excludes_at_own_floor GI VI DI HI EI ext op_proof root metadata input
+      ⦃ r => r = true ⦄ := by
+  obtain ⟨m, hm⟩ : ∃ m, core.option.Option.Insts.CoreCloneClone.clone VI.corecloneCloneInst1
+      metadata = ok m := by
+    unfold core.option.Option.Insts.CoreCloneClone.clone
+    cases metadata with
+    | none => exact ⟨none, rfl⟩
+    | some x => obtain ⟨y, hy⟩ := hclone x; exact ⟨some y, by simp [hy]⟩
+  obtain ⟨b, hb⟩ := hver op_proof (.Commit m op_proof.loc) root
+  unfold claims.commit_excludes_at_own_floor qmdb.current.ordered.proof.ExclusionProof.verify
+  simp [hm, hb]
+
 end commonware_storage.qmdb.current.ordered.formal

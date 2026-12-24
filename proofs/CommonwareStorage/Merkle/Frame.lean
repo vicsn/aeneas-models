@@ -62,9 +62,10 @@ def FixedSizes (n : Nat) : Op → Prop
   | .Commit (some m) _ => m.length = n
   | .Commit none _ => True
 
-/-- Two commits carry metadata of which one is a prefix of the other. -/
+/-- Two commits carry metadata of which one is a proper prefix of the other. -/
 def Conflict : Op → Op → Prop
-  | .Commit (some x) _, .Commit (some y) _ => x.val <+: y.val ∨ y.val <+: x.val
+  | .Commit (some x) _, .Commit (some y) _ =>
+    x.val.length ≠ y.val.length ∧ (x.val <+: y.val ∨ y.val <+: x.val)
   | _, _ => False
 
 /-! ## Properties of varint and big-endian encodings -/
@@ -749,10 +750,13 @@ theorem encV_inj (a b : Op) (h : encV a = encV b) : a = b ∨ Conflict a b := by
     simp [encV, Conflict, vec_eq_iff] at h ⊢
   · exact h
   · exact UScalar.eq_of_val_eq (encVarint_inj fa.val fb.val h)
-  · right
-    rcases List.append_eq_append_iff.mp h with ⟨t, hb, -⟩ | ⟨t, ha, -⟩
-    · exact Or.inl ⟨t, hb.symm⟩
-    · exact Or.inr ⟨t, ha.symm⟩
+  · by_cases hl : ma.val.length = mb.val.length
+    · obtain ⟨hm, hf⟩ := List.append_inj h hl
+      exact Or.inl ⟨hm, UScalar.eq_of_val_eq (encVarint_inj fa.val fb.val hf)⟩
+    · refine Or.inr ⟨by simpa using hl, ?_⟩
+      rcases List.append_eq_append_iff.mp h with ⟨t, hb, -⟩ | ⟨t, ha, -⟩
+      · exact Or.inl ⟨t, hb.symm⟩
+      · exact Or.inr ⟨t, ha.symm⟩
 
 theorem encF_inj (n : Nat) (a b : Op) (sa : FixedSizes n a) (sb : FixedSizes n b)
     (h : encF n a = encF n b) : a = b := by
@@ -824,7 +828,7 @@ theorem deref_eq_iff (a b : alloc.vec.Vec Std.U8) :
   rcases a with va | ⟨_ | ma, fa⟩ <;> rcases b with vb | ⟨_ | mb, fb⟩ <;> simp only [] <;>
     (try step*) <;> simp_all [deref_eq_iff, core.cmp.impls.PartialEqU64.eq, lift]
 
-/-- `prefix_conflict` decides whether two commits carry metadata of which one is a prefix of
+/-- `prefix_conflict` decides whether two commits carry metadata of which one is a proper prefix of
 the other. -/
 @[step] theorem prefix_conflict.spec (a b : Op) :
     prefix_conflict a b ⦃ r => (r = true ↔ Conflict a b) ⦄ := by
