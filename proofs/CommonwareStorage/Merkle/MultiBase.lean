@@ -48,18 +48,6 @@ theorem opt_break {α : Type _} (o : Option α)
 
 
 
-/-- Two byte slices differ, as `<[u8] as PartialEq>::ne` decides. -/
-@[step] theorem shared_ne_slice_spec (a b : Slice Std.U8) :
-    core.cmp.impls.PartialEqShared.ne (Slice.Insts.CoreCmpPartialEqSlice core.cmp.PartialEqU8) a b
-      ⦃ r => r = decide (a ≠ b) ⦄ := by
-  simp only [core.cmp.impls.PartialEqShared.ne, Slice.Insts.CoreCmpPartialEqSlice,
-    core.cmp.PartialEq.ne.trait_default]
-  have := core.cmp.PartialEq.ne.default.spec (core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8)
-    a b (by rw [LawfulCheck.slice_eq_u8_ok]; simp)
-  apply WP.spec_mono this
-  intro r hr
-  by_cases h : a = b <;> simp_all
-
 /-- `slice::partition_point` of a bound on the locations `lo..hi`, as a pure function. -/
 def splitN (l : List Std.U64) (lo hi bound : Nat) : Nat :=
   if h : lo < hi ∧ hi ≤ l.length then

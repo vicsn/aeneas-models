@@ -628,7 +628,7 @@ where
     have hv : v = m := (alloc.vec.Vec.eq_iff _ _).mpr v_post
     subst hv; subst f_post; rfl
 
-abbrev rawVarValueInst :=
+noncomputable abbrev rawVarValueInst :=
   qmdb.value.VariableValue.Blanket
     (commonware_codec.codec.CodecShared.Blanket
       (commonware_codec.codec.Codec.Blanket
@@ -637,7 +637,7 @@ abbrev rawVarValueInst :=
         (commonware_codec.codec.Decode.Blanket Raw.Insts.Commonware_codecCodecReadTuple)))
     Raw.Insts.CoreCloneClone
 
-abbrev opVarEncodeInst {F PT NT PHT : Type _} (FI : merkle.Family F PT NT PHT) :=
+noncomputable abbrev opVarEncodeInst {F PT NT PHT : Type _} (FI : merkle.Family F PT NT PHT) :=
   commonware_codec.codec.Encode.Blanket
     (qmdb.keyless.operation.Operation.Insts.Commonware_codecCodecWrite FI
       (qmdb.value.VariableEncoding.Insts.Commonware_storageQmdbKeylessOperationOperationCodec

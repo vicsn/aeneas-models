@@ -367,7 +367,8 @@ theorem xor_one_consistent_true (input : formal.claims.inputs.XorOneConsistent) 
       have hcontains :
           core.ops.range.Range.contains core.cmp.PartialOrdI32 core.cmp.PartialOrdI32
             core.cmp.PartialOrdI32 { start := 0#i32, «end» := 256#i32 } 150#i32 = ok true := by
-        unfold core.ops.range.Range.contains core.ops.range.RangeBounds.contains.default
+        unfold core.ops.range.Range.contains
+        try unfold core.ops.range.RangeBounds.contains.default
         simp [core.ops.range.RangeBoundsRange,
           core.ops.range.RangeBoundsRange.start_bound,
           core.ops.range.RangeBoundsRange.end_bound,

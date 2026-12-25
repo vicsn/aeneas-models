@@ -302,7 +302,7 @@ def Linked (ks ns : List Std.U64) : Prop :=
 termination_by u.length - i.val
 decreasing_by all_goals scalar_decr_tac
 
-abbrev Key64KeyInst :=
+noncomputable abbrev Key64KeyInst :=
   qmdb.operation.Key.Blanket (commonware_codec.codec.CodecShared.Blanket
     (commonware_codec.codec.Codec.Blanket
       (commonware_codec.codec.Encode.Blanket
