@@ -36,11 +36,11 @@ theorem one_eq (hb : BytesSpec) (hr : CompressRows) (key : Key) (key0 key1 iv0 :
 
 /-- The operation on one block that `tree.parent_cv` and `hazmat.merge_subtrees_root` dispatch. -/
 theorem op_eq (hb : BytesSpec) (hr : CompressRows) (key : Key) (b : Array U8 64#usize) (fl : U32) :
-    commonware_simd.dispatch.dispatch
+    commonware_simd.dispatch
       (compress.CompressBlockOp.Insts.Commonware_simdCoreOperationSArrayU832Clause0_U32x4Clause0_U8Clause0_U16Clause0_U32Clause0_U64Clause0_U8Table SI)
       { key, block := b, block_len := 64#u32, flags := fl } =
       ok (bytesV (compressV key b.val 0#u64 fl)) := by
-  unfold commonware_simd.dispatch.dispatch
+  unfold commonware_simd.dispatch
   show compress.CompressBlockOp.Insts.Commonware_simdCoreOperationSArrayU832Clause0_U32x4Clause0_U8Clause0_U16Clause0_U32Clause0_U64Clause0_U8Table.portable SI _ () = _
   unfold compress.CompressBlockOp.Insts.Commonware_simdCoreOperationSArrayU832Clause0_U32x4Clause0_U8Clause0_U16Clause0_U32Clause0_U64Clause0_U8Table.portable
   simp only []

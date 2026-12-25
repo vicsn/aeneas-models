@@ -1,5 +1,5 @@
-import CommonwareCryptography.Blake3Tree.Nodes
-import CommonwareCryptography.Blake3Tree.Cuts
+import CommonwareCryptographyTree.Nodes
+import CommonwareCryptographyTree.Cuts
 
 /-! # `hash_across` computes BLAKE3 for every choice of cuts
 

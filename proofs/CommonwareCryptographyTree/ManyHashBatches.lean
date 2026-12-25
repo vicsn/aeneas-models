@@ -1,4 +1,4 @@
-import CommonwareCryptography.Blake3Tree.ManyPlain
+import CommonwareCryptographyTree.ManyPlain
 
 /-! # Batches of whole messages
 

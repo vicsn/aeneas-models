@@ -67,7 +67,7 @@ theorem fill_eq (hx : CompressXof) (cv : Key) (b : Array U8 64#usize) (l : List 
   step
   rw [is_empty_eq, Std.bind_ok, ite_eq_right (by simp [hs])]
   simp only [root_eq, Std.bind_ok, lift]
-  unfold commonware_simd.dispatch.dispatchFillXofBlocksOpT0T1T2T3T4T5T6
+  unfold commonware_simd.dispatchFillXofBlocksOpT0T1T2T3T4T5T6
   have hp : commonware_simd.core.OperationFillXofBlocksOpSTupleClause0_U32x4Clause0_U8Clause0_U16Clause0_U32Clause0_U64Clause0_U8Table.Blanket.portable SI { cv, block := b, block_len := len, flags := flags ||| 8#u32, base_counter := 0#u64, out := s } () =
       ok ((), { cv, block := b, block_len := len, flags := flags ||| 8#u32, base_counter := 0#u64, out := s' }) := by
     unfold commonware_simd.core.OperationFillXofBlocksOpSTupleClause0_U32x4Clause0_U8Clause0_U16Clause0_U32Clause0_U64Clause0_U8Table.Blanket.portable

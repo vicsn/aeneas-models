@@ -18,10 +18,10 @@ variable {key : Key} {flags : U32} {base : U64} {m : List U8} {cs : Slice (Array
   {tl : Slice U8} {nf : Usize}
 
 theorem shr_tz (d al : Usize) (j : Nat) (hj : j ≤ 4) (ha : al.val = 2 ^ j) :
-    ∃ t : Usize, d >>> core.num.Usize.trailing_zeros al = ok t ∧ t.val = d.val / 2 ^ j := by
+    ∃ t : Usize, d >>> TrailingZeros.usize al = ok t ∧ t.val = d.val / 2 ^ j := by
   have h := bits
-  have hz : (core.num.Usize.trailing_zeros al).val = j := by rw [tz_val, ha, tz_pow _ _ (by omega)]
-  obtain ⟨t, h1, h2, -⟩ := eq_of_spec (Usize.ShiftRight_spec d (core.num.Usize.trailing_zeros al)
+  have hz : (TrailingZeros.usize al).val = j := by rw [tz_val, ha, tz_pow _ _ (by omega)]
+  obtain ⟨t, h1, h2, -⟩ := eq_of_spec (Usize.ShiftRight_spec d (TrailingZeros.usize al)
     (by rw [hz]; omega))
   exact ⟨t, h1, by rw [h2, hz, Nat.shiftRight_eq_div_pow]⟩
 
@@ -40,7 +40,7 @@ theorem advance (hp : ParentSpec) (ht : TreeSpec) (hm : Msg m cs tl nf base.val)
       simd.HashSliceOp.Insts.Commonware_simdCoreOperationSArrayU832Clause0_U32x4Clause0_U8Clause0_U16Clause0_U32Clause0_U64Clause0_U8Table.portable_loop4 SI key base flags root () iv0 key0 key1
         cs tl nf batch parent arr n done' = ok (V key flags base.val m (rootFlag root))) :
     ∃ done' t n' v' n2, done + al = ok done' ∧
-      done' >>> core.num.Usize.trailing_zeros al = ok t ∧
+      done' >>> TrailingZeros.usize al = ok t ∧
       simd.HashSliceOp.Insts.Commonware_simdCoreOperationSArrayU832Clause0_U32x4Clause0_U8Clause0_U16Clause0_U32Clause0_U64Clause0_U8Table.portable_loop4_loop0 SI flags root () iv0 key0 key1 arr n v
         (decide (done' = nf) && decide (tl.val.length = 0)) t = ok (n', v') ∧
       Array.update arr n' v' = ok (arr.set n' v') ∧ n' + 1#usize = ok n2 ∧

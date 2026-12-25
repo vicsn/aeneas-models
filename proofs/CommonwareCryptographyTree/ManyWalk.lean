@@ -1,5 +1,5 @@
-import CommonwareCryptography.Blake3Tree.ManyUnits
-import CommonwareCryptography.Blake3Tree.Cuts
+import CommonwareCryptographyTree.ManyUnits
+import CommonwareCryptographyTree.Cuts
 
 /-! # The items that prepare gives the batches of hash_many
 

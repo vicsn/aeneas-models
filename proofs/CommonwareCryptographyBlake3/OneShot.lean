@@ -21,7 +21,7 @@ theorem oneShot (hch : ChunkSpec) (hp : ParentSpec) (hk : Kernel4) (ht : TreeSpe
   have hlanes : ¬ commonware_simd.emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.U32_LANES = 8#usize := by
     simp [global_simps]
   have hlen : (Slice.len s).val = s.val.length := by simp
-  unfold simd.hash_slice_single_dispatch commonware_simd.dispatch.dispatch
+  unfold simd.hash_slice_single_dispatch commonware_simd.dispatch
   simp only []
   rw [ite_eq_right (by have := hlen; clear hslice; scalar_tac)]
   split

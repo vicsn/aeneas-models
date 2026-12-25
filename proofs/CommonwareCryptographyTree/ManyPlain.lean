@@ -1,5 +1,5 @@
-import CommonwareCryptography.Blake3Tree.ManyUnits
-import CommonwareCryptography.Blake3Tree.Cuts
+import CommonwareCryptographyTree.ManyUnits
+import CommonwareCryptographyTree.Cuts
 
 /-! # The kernel of the claim, its comparison, and collecting batches
 

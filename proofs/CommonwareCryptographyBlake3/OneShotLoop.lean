@@ -63,7 +63,7 @@ theorem walk (hch : ChunkSpec) (hp : ParentSpec) (ht : TreeSpec) (hm : Msg m cs 
         cs tl nf batch parent arr n done' = ok (V key flags base.val m (rootFlag root)) :=
     fun batch parent arr n done' st hd => ih (D - 2 ^ j) (by omega) batch parent arr n done' st (by omega)
   rw [simd.HashSliceOp.Insts.Commonware_simdCoreOperationSArrayU832Clause0_U32x4Clause0_U8Clause0_U16Clause0_U32Clause0_U64Clause0_U8Table.portable_loop4.eq_1, ite_eq_left (by scalar_tac)]
-  simp only [lift, b1, b2, b3, b4, b5, is_empty, entire, bind_tc_ok, bind_ok]
+  simp only [lift, TrailingZeros.usize_eq, b1, b2, b3, b4, b5, is_empty, entire, bind_tc_ok, bind_ok]
   obtain ⟨x, hx, hxv⟩ := counter base done (by omega)
   by_cases hj0 : j = 0
   · subst hj0
@@ -81,7 +81,7 @@ theorem walk (hch : ChunkSpec) (hp : ParentSpec) (ht : TreeSpec) (hm : Msg m cs 
         rintro ⟨-, -, h3, h4⟩
         rw [hm.tail, List.length_drop, ← h3] at h4
         simp at h4; omega) hih
-    simp only [slice_index cs done (by omega), hx, hone, a1, a2, a3, a4, a5, is_last, bind_tc_ok, bind_ok,
+    simp only [slice_index cs done (by omega), hx, hone, TrailingZeros.usize_eq, a1, a2, a3, a4, a5, is_last, bind_tc_ok, bind_ok,
       uncurry_apply_pair]
     exact a6 _ _
   · have hne : al ≠ 1#usize := by
@@ -149,7 +149,7 @@ theorem walk (hch : ChunkSpec) (hp : ParentSpec) (ht : TreeSpec) (hm : Msg m cs 
           rw [r4 0 (by omega), hal, Nat.zero_mul, Nat.zero_mul, Nat.add_zero, List.drop_zero,
             List.take_take, Nat.min_self]) hent hih
       simp only [hflag, Bool.false_eq_true, ite_false, ha, hb, hc, r1, r2, r3, bind_tc_ok, bind_ok,
-        uncurry_apply_pair, index_ite, loop_eq, a1, a2, a3, a4, a5, is_last]
+        uncurry_apply_pair, index_ite, loop_eq, TrailingZeros.usize_eq, a1, a2, a3, a4, a5, is_last]
       exact a6 _ _
 
 /-- The operation that hashes a slice of any length. -/

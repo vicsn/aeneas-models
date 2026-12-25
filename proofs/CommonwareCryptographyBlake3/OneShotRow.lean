@@ -67,7 +67,7 @@ theorem pairs (src : Slice Cv) (m : Nat) (h : src.val.length = 2 * m) (hm : m �
   simp only [hf, h] at h2 h3
   refine ⟨_, c, t, ?_, h1, by rw [h2]; simp; omega, ?_⟩
   · unfold core.slice.SliceArray.as_flattened
-    rw [dite_eq_left hu]
+    exact dite_eq_left (show (core.slice.SliceArray.flatten src).length ≤ Usize.max from hu)
   · intro i hi
     rw [h3 i (by simp; omega)]
     have e : i * (64#usize).val = (2 * i) * 32 := by simp; omega

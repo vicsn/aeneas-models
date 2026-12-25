@@ -1,4 +1,4 @@
-import CommonwareCryptography.Blake3Tree.ManyJoin
+import CommonwareCryptographyTree.ManyJoin
 
 /-! # The loop over the batches of hash_many
 

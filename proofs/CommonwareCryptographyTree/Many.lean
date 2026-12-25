@@ -1,7 +1,7 @@
-import CommonwareCryptography.Blake3Tree.ManyBatch
-import CommonwareCryptography.Blake3Tree.ManyLoop
-import CommonwareCryptography.Blake3Tree.ManyHashBatches
-import CommonwareCryptography.Blake3Tree.Nodes
+import CommonwareCryptographyTree.ManyBatch
+import CommonwareCryptographyTree.ManyLoop
+import CommonwareCryptographyTree.ManyHashBatches
+import CommonwareCryptographyTree.Nodes
 
 /-! # hash_many returns the digests of its messages
 

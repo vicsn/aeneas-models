@@ -1,6 +1,6 @@
 import LawfulCheck.Check
-import CommonwareCryptography.Blake3Tree.Across
-import CommonwareCryptography.Blake3Tree.Many
+import CommonwareCryptographyTree.Across
+import CommonwareCryptographyTree.Many
 
 /-! # The theorems that `#check_claims` requires
 

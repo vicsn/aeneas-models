@@ -289,7 +289,7 @@ theorem hash_subtree (s : Slice U8) (off c : U64) (h : Fits s off) (hc : c.val =
   obtain rfl : base = c := UScalar.eq_of_val_eq (by rw [hbase, hc])
   have htz := StreamCore.tz_u64 base
   have hfit : base ≠ 0#u64 → len ≤ core.option.Option.unwrap_or
-      (core.num.U64.checked_shl 1024#u64 (core.num.U64.trailing_zeros base)) core.num.U64.MAX := by
+      (core.num.U64.checked_shl 1024#u64 (TrailingZeros.u64 base)) core.num.U64.MAX := by
     intro h0
     have hpos : 0 < base.val := by scalar_tac
     have hdvd := StreamCore.tz_dvd 64 base.val
@@ -297,7 +297,7 @@ theorem hash_subtree (s : Slice U8) (off c : U64) (h : Fits s off) (hc : c.val =
     have hb : base.val < 2 ^ 54 := by rw [hc]; simp at hu; omega
     have hk : Nat.trailingZeros 64 base.val < 54 :=
       (Nat.pow_lt_pow_iff_right (a := 2) (by omega)).1 (by omega)
-    have hs := core.num.U64.checked_shl_bv_spec 1024#u64 (core.num.U64.trailing_zeros base)
+    have hs := core.num.U64.checked_shl_bv_spec 1024#u64 (TrailingZeros.u64 base)
     rw [htz] at hs
     split at hs
     · rename_i z hz
@@ -311,12 +311,17 @@ theorem hash_subtree (s : Slice U8) (off c : U64) (h : Fits s off) (hc : c.val =
       · rw [h5] at hc; omega
       · simp; omega
     · omega
-  rw [show (massert _ : Result Unit) = ok () from by
-    simp only [massert]
-    refine ite_eq_left ?_
+  rw [show (if (base != 0#u64) = true then do
+        let i3 ← core.num.U64.trailing_zeros base
+        massert (len ≤ core.option.Option.unwrap_or
+          (core.num.U64.checked_shl 1024#u64 i3) core.num.U64.MAX)
+      else ok () : Result Unit) = ok () from by
+    rw [TrailingZeros.u64_eq]
     by_cases h0 : base = 0#u64
     · simp [h0]
-    · simp [hfit h0]]
+    · simp only [Std.bind_ok, massert]
+      rw [ite_eq_left (hfit h0)]
+      simp]
   simp only [Std.bind_ok, hazmat.Mode.key_and_flags, uncurry_apply_pair, ChunkRegs.IV_eq]
   unfold tree.compress_subtree_non_root
   rw [oneShots _ s base 0#u32 false h2 (by scalar_tac)]

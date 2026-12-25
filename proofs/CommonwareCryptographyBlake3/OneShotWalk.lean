@@ -1,3 +1,4 @@
+import CommonwareCryptographyBlake3.TrailingZeros
 import CommonwareCryptographyBlake3.OneShotReduce
 import CommonwareCryptographyBlake3.OneShotMerge
 
@@ -74,13 +75,8 @@ theorem usize_max : Usize.max < 2 ^ 64 := by
   omega
 
 theorem tz_val (x : Usize) :
-    (core.num.Usize.trailing_zeros x).val = Nat.trailingZeros System.Platform.numBits x.val := by
-  have h1 := tz_le System.Platform.numBits x.val
-  have h2 := bits
-  show (BitVec.ofNat 32 (Nat.trailingZeros Usize.numBits x.val)).toNat = _
-  rw [BitVec.toNat_ofNat]
-  rw [show Usize.numBits = System.Platform.numBits by simp [Usize.numBits]]
-  exact Nat.mod_eq_of_lt (by omega)
+    (TrailingZeros.usize x).val = Nat.trailingZeros System.Platform.numBits x.val :=
+  TrailingZeros.usize_val x
 
 theorem shl_one (i : U32) (h : i.val ≤ 4) : ∃ p : Usize, 1#usize <<< i = ok p ∧ p.val = 2 ^ i.val := by
   have h2 := bits
@@ -101,7 +97,7 @@ theorem batch (nf done : Usize) (h : done.val < nf.val) :
       core.num.Usize.ilog2 (core.cmp.impls.OrdUsize.min rem
         simd.OperationHashSliceOpSArrayU832Clause0_U32x4Clause0_U8Clause0_U16Clause0_U32Clause0_U64Clause0_U8Table.portable.BATCH) = ok i2 ∧
       1#usize <<< i2 = ok p2 ∧
-      1#usize <<< (core.cmp.impls.OrdU32.min (core.num.Usize.trailing_zeros done) 4#u32) = ok i5 ∧
+      1#usize <<< (core.cmp.impls.OrdU32.min (TrailingZeros.usize done) 4#u32) = ok i5 ∧
       (if done = 0#usize then ok p2 else ok (core.cmp.impls.OrdUsize.min p2 i5) : Result Usize) = ok al ∧
       al.val = 2 ^ j ∧ j ≤ 4 ∧ done.val + 2 ^ j ≤ nf.val ∧ 2 ^ j ∣ done.val := by
   obtain ⟨rem, h1, h1v, -⟩ := eq_of_spec (Usize.sub_spec (x := nf) (y := done) (by omega))
@@ -123,11 +119,11 @@ theorem batch (nf done : Usize) (h : done.val < nf.val) :
     rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   rw [hmbe] at h2
   obtain ⟨p2, h3, h3v⟩ := shl_one i2 (by omega)
-  have hmin : (core.cmp.impls.OrdU32.min (core.num.Usize.trailing_zeros done) 4#u32).val =
+  have hmin : (core.cmp.impls.OrdU32.min (TrailingZeros.usize done) 4#u32).val =
       min (Nat.trailingZeros System.Platform.numBits done.val) 4 := by
     rw [core.cmp.impls.OrdU32.min_val, tz_val]; simp
   obtain ⟨i5, h4, h4v⟩ := shl_one _ (show (core.cmp.impls.OrdU32.min
-    (core.num.Usize.trailing_zeros done) 4#u32).val ≤ 4 by omega)
+    (TrailingZeros.usize done) 4#u32).val ≤ 4 by omega)
   rw [hmin] at h4v
   rw [h2v] at h3v
   by_cases h0 : done = 0#usize

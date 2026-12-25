@@ -1,3 +1,4 @@
+import CommonwareCryptographyBlake3.TrailingZeros
 import CommonwareCryptographyBlake3.Spec
 
 /-! # The stack of the incremental hasher
@@ -544,10 +545,7 @@ theorem ok_of_bind {α β : Type} {x : Result α} {f : α → Result β} {y : β
   | _ => simp at h
 
 theorem tz_u64 (x : U64) :
-    (core.num.U64.trailing_zeros x).val = Nat.trailingZeros 64 x.val := by
-  unfold core.num.U64.trailing_zeros
-  have h : U64.numBits = 64 := by simp only [U64.numBits, UScalarTy.numBits]
-  rw [u32_mk _ ((tz_le _ _).trans h.le), h]
+    (TrailingZeros.u64 x).val = Nat.trailingZeros 64 x.val := TrailingZeros.u64_val x
 
 theorem min_usize (a b : Usize) : (core.cmp.impls.OrdUsize.min a b).val = min a.val b.val := by
   unfold core.cmp.impls.OrdUsize.min

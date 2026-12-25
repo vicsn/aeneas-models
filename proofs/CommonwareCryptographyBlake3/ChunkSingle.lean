@@ -236,7 +236,7 @@ theorem short_eq (hb : BytesSpec) (hr : CompressRows) (s : Slice U8) (h : s.val.
       x = ok (bytesV (foldV 0#u64 0#u32 8#u32 compress.IV 1#u32 s.val)) := by
     rintro x rfl
     exact single_eq hb hr compress.IV s 0#u64 0#u32 true
-  unfold commonware_cryptography_blake3.hash commonware_simd.dispatch.dispatch
+  unfold commonware_cryptography_blake3.hash commonware_simd.dispatch
   simp only []
   rw [show CHUNK_LEN = 1024#usize by simp only [global_simps], show BLOCK_LEN = 64#usize by simp only [global_simps],
     ite_eq_left (by scalar_tac)]

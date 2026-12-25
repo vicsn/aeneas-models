@@ -1,4 +1,4 @@
-import CommonwareCryptography.Blake3Tree.Range
+import CommonwareCryptographyTree.Range
 
 /-! # `reduce` computes the digest from nodes that tile the message
 

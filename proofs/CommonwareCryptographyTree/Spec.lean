@@ -1,4 +1,4 @@
-import CommonwareCryptography.Gen.Funs
+import CommonwareCryptographyTree.Gen.Funs
 
 /-! # What the proofs about splitting BLAKE3 trees share
 

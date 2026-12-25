@@ -1,4 +1,5 @@
-import CommonwareCryptography.Blake3Tree.Model
+import CommonwareCryptographyTree.Model
+import CommonwareCryptographyTree.TrailingZeros
 
 /-! # What `hash_range` returns
 
@@ -44,14 +45,9 @@ theorem u32_val (a : Nat) (h : a < 2 ^ 32) : (⟨BitVec.ofNat _ a⟩ : U32).val 
   rw [BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt h
 
-theorem tz_eq (a : Usize) : (core.num.Usize.trailing_zeros a).val =
+theorem tz_eq (a : Usize) : (TrailingZeros.usize a).val =
     Nat.trailingZeros UScalarTy.Usize.numBits a.val := by
-  have h1 := tz_le UScalarTy.Usize.numBits a.val
-  have h2 := numBits_lt
-  have h3 : Usize.numBits = UScalarTy.Usize.numBits := by simp [Usize.numBits]
-  unfold core.num.Usize.trailing_zeros
-  rw [h3]
-  exact u32_val _ (by omega)
+  rw [TrailingZeros.usize_val]; simp only [UScalarTy.numBits]
 
 theorem log2_lt (x : Usize) (h : x.val ≠ 0) : Nat.log2 x.val < UScalarTy.Usize.numBits :=
   (Nat.log2_lt h).2 x.hBounds
@@ -96,15 +92,11 @@ theorem append_loop (s : Slice U8) (n : Nat) : ∀ (v : alloc.vec.Vec U8) (i : U
     · rw [hw', h1', hj', hx', List.drop_eq_getElem_cons hi]
       simp
 
-/-- A subtree through the backend: `start`, `update`, `finish`. -/
-theorem subtree {β : Type} (o : U64) (s : Slice U8) (a : Nat) (ho : o.val = a * 1024)
-    (ha : a + s.val.length / 1024 + 1 ≤ U64.max) (k : Cv → Result β) :
-    (do
-      let hasher ← Ref.start o
-      let (t, back) ← Ref.HasherSelfDigestInst.update hasher s
-      let hasher1 := back t
-      let x ← Ref.finish hasher1
-      k x) = k (treeV s.val a 0#u32) := by
+/-- A subtree through the backend. -/
+theorem subtree (o : U64) (s : Slice U8) (a : Nat) (ho : o.val = a * 1024)
+    (ha : a + s.val.length / 1024 + 1 ≤ U64.max) :
+    backend.Reference.Insts.Commonware_cryptographyBlake3TreeBackend.hash_subtree s o =
+      ok (treeV s.val a 0#u32) := by
   obtain ⟨w, hw, hw'⟩ := append_loop s _ (alloc.vec.Vec.new U8) 0#usize rfl
     (by have := TreeModel.sl_len_le s; simp)
   have hws : alloc.vec.Vec.deref w = s := by
@@ -115,8 +107,9 @@ theorem subtree {β : Type} (o : U64) (s : Slice U8) (a : Nat) (ho : o.val = a *
   obtain ⟨c, h1, h2⟩ := of_spec (U64.div_spec o (y := UScalar.cast .U64 model.CHUNK)
     (by rw [hc]; decide))
   have h2 : c.val = a := by rw [h2, hc, ho]; omega
-  show Std.bind (backend.Reference.Insts.Commonware_cryptographyBlake3TreeBackend.start o) _ = _
-  simp only [backend.Reference.Insts.Commonware_cryptographyBlake3TreeBackend.start,
+  show backend.Reference.Insts.Commonware_cryptographyBlake3TreeBackend.hash_subtree s o = _
+  simp only [backend.Reference.Insts.Commonware_cryptographyBlake3TreeBackend.hash_subtree,
+    backend.Reference.Insts.Commonware_cryptographyBlake3TreeBackend.start,
     backend.Reference.Insts.Commonware_cryptographyHasherDigest.update,
     backend.Reference.Insts.Commonware_cryptographyBlake3TreeBackend.finish, harness.append,
     bind_ok, hw, uncurry_apply_pair, lift, h1, hws, TreeModel.tree_eq s c a _ h2 ha]
@@ -145,10 +138,10 @@ theorem loop (s : Slice U8) (len e : Usize) (hlen : len.val = s.val.length)
       obtain ⟨g, hg, hg'⟩ := ilog2_eq d (by omega)
       have hgl := log2_lt d (by omega)
       have hnb := numBits_lt
-      have htz : (core.num.Usize.trailing_zeros a).val = Nat.trailingZeros UScalarTy.Usize.numBits a.val :=
+      have htz : (TrailingZeros.usize a).val = Nat.trailingZeros UScalarTy.Usize.numBits a.val :=
         tz_eq a
-      obtain ⟨k, hk⟩ : ∃ k, k = core.cmp.impls.OrdU32.min (core.num.Usize.trailing_zeros a) g := ⟨_, rfl⟩
-      have hkv : k.val ≤ g.val ∧ k.val ≤ (core.num.Usize.trailing_zeros a).val := by
+      obtain ⟨k, hk⟩ : ∃ k, k = core.cmp.impls.OrdU32.min (TrailingZeros.usize a) g := ⟨_, rfl⟩
+      have hkv : k.val ≤ g.val ∧ k.val ≤ (TrailingZeros.usize a).val := by
         rw [hk]; unfold core.cmp.impls.OrdU32.min; split <;> scalar_tac
       obtain ⟨c, hc, hc'⟩ := shl_eq k (by omega)
       have hpos : 0 < 2 ^ k.val := Nat.pow_pos (by omega)
@@ -200,13 +193,9 @@ theorem loop (s : Slice U8) (len e : Usize) (hlen : len.val = s.val.length)
       obtain ⟨w, l, hw, hw', hl⟩ := ih (e.val - a1.val) (by omega) a1 v1 rfl (by omega)
         (Nat.le_trans (Nat.mul_le_mul_right _ (by omega)) hov) (by rw [h8']; simp; omega)
       refine ⟨w, (c, treeV t.val a.val 0#u32) :: l, ?_, by rw [hw', h8']; simp, ?_⟩
-      · simp only [lift, bind_ok, hd, hg, ← hk, hc, ho, h4, h5, ← hb, h7,
+      · simp only [lift, TrailingZeros.usize_eq, bind_ok, hd, hg, ← hk, hc, ho, h4, h5, ← hb, h7,
           Slice.index_SliceIndexRangeUsizeSliceInst, ht]
-        have hsub := subtree (UScalar.cast .U64 o) t a.val hcast (by omega) (fun x => do
-          let nodes1 ← alloc.vec.Vec.push v (c, x)
-          let start1 ← a + c
-          harness.hash_range_loop Ref s len start1 e nodes1)
-        refine hsub.trans ?_
+        rw [subtree (UScalar.cast .U64 o) t a.val hcast (by omega)]
         simp only [h8, h9, bind_ok, hw]
       · rw [htv]
         exact .cons a.val e.val k.val c l hc' hdvd (by omega) (h9' ▸ hl)

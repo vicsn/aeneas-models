@@ -1,4 +1,4 @@
-import CommonwareCryptography.Blake3Tree.Spec
+import CommonwareCryptographyTree.Spec
 
 /-! # Units, batches and where the walk of hash_many stands
 

@@ -1,4 +1,4 @@
-import CommonwareCryptography.Blake3Tree.Compress
+import CommonwareCryptographyTree.Compress
 
 /-! # The tree of the model
 

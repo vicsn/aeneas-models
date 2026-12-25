@@ -21,16 +21,16 @@ byte. -/
 theorem size (n : Usize) (ctr : U64) (h : 1024 < n.val) :
     ∃ i rf lg al, n - 1#usize = ok i ∧ i / CHUNK_LEN = ok rf ∧
       core.num.Usize.ilog2 rf = ok lg ∧
-      let ht := core.cmp.impls.OrdU32.min lg (core.num.U64.trailing_zeros ctr)
+      let ht := core.cmp.impls.OrdU32.min lg (TrailingZeros.u64 ctr)
       1#usize <<< ht = ok al ∧ al.val = 2 ^ ht.val ∧ 2 ^ ht.val ∣ ctr.val ∧
       2 ^ ht.val * 1024 < n.val := by
   obtain ⟨i, rf, h1, h2, e2⟩ := full n h
   have hp0 : rf.val ≠ 0 := by omega
   have hlp : 2 ^ rf.val.log2 ≤ rf.val := Nat.log2_self_le hp0
   obtain ⟨lg, h4, e4⟩ := ilog2 hp0
-  have em := min_u32 lg (core.num.U64.trailing_zeros ctr)
+  have em := min_u32 lg (TrailingZeros.u64 ctr)
   rw [e4, tz_u64] at em
-  have hle : 2 ^ (core.cmp.impls.OrdU32.min lg (core.num.U64.trailing_zeros ctr)).val ≤ rf.val :=
+  have hle : 2 ^ (core.cmp.impls.OrdU32.min lg (TrailingZeros.u64 ctr)).val ≤ rf.val :=
     (Nat.pow_le_pow_right (by omega) (by omega)).trans hlp
   obtain ⟨al, h5, e5⟩ := shl (hle.trans (by scalar_tac))
   exact ⟨i, rf, lg, al, h1, h2, h4, h5, e5,
@@ -54,7 +54,7 @@ theorem isLoop0 (hp : ParentSpec) (ht : TreeSpec) (ho : OneShot) {CS} (hs : Chun
       obtain ⟨s2, i2, l2, d1, d2, d3, d4, d5⟩ := ih _ hlt' i' rfl H' h0'
         (by rw [List.append_assoc, e]; exact hb)
       refine ⟨s2, i2, l2, ?_, d2, d3, d4, by rw [d5, List.append_assoc, e]⟩
-      exact bind_eq h1 <| bind_eq h2 <| bind_eq h3 <| bind_eq rfl <| bind_eq rfl <| bind_eq h4 <|
+      exact bind_eq h1 <| bind_eq h2 <| bind_eq h3 <| bind_eq (TrailingZeros.u64_eq _) <| bind_eq rfl <| bind_eq h4 <|
         bind_eq c1 <| bind_eq c2 <| bind_eq c3 <| bind_eq c4 <| bind_eq rfl <| bind_eq c5 <|
         bind_eq c6 <| bind_eq c7 <| bind_eq (bind_eq c8 c9) d1
     · rw [ite_eq_right (by simp [global_simps]; scalar_tac)]

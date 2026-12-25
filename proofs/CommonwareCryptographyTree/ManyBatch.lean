@@ -1,5 +1,5 @@
-import CommonwareCryptography.Blake3Tree.ManyWalk
-import CommonwareCryptography.Blake3Tree.ManyPlain
+import CommonwareCryptographyTree.ManyWalk
+import CommonwareCryptographyTree.ManyPlain
 
 /-! # What one batch of hash_many returns
 

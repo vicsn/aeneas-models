@@ -1,4 +1,4 @@
-import CommonwareCryptography.Blake3Tree.Spec
+import CommonwareCryptographyTree.Spec
 
 /-! # The leaves and inner nodes of the model return
 

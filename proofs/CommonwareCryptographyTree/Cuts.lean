@@ -1,4 +1,4 @@
-import CommonwareCryptography.Blake3Tree.Spec
+import CommonwareCryptographyTree.Spec
 
 /-! # The strategy of the claims, and iterators
 
