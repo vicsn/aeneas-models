@@ -625,6 +625,30 @@ theorem dialSecret_extends (x : Std.Usize) (kept : Term) (msg : formal.environme
     extendsB (dialSecret x kept msg) kept = true :=
   extendsB_commit _ (extendsB_commit _ (extendsB_commit _ (extendsB_self _)))
 
+/-- No recipe computes a transcript that a dialer finished with and its listener keeps, unless a
+session that the transcript extends was compromised. -/
+theorem shared_secret_prun (l : List Action) (hl : l.length ≤ Usize.max) (d lis : Std.U64) (t : Term)
+    (hfin : Event.DialFinished d lis t ∈ (prun l).events)
+    (hls : Session.Listener lis d t ∈ (prun l).sessions) (r : Recipe)
+    (hr : pderive (prun l).known r = some t) : SessionLeaked (prun l).events t := by
+  have inv := inv_prun l
+  have sinv := sinv_prun l hl
+  obtain ⟨e, ns, now, y, msgL, rfl⟩ := inv.sessions _ hls
+  obtain ⟨x, kept, st, en, msg, hds, heq⟩ := (links_prun l).dial _ _ _ hfin
+  have hepk : msg.epk = .Ephemeral y 0#u64 := by
+    simp only [dialSecret, dialSignedBack, listenSecret, listenSigned, Term.Commit.injEq] at heq
+    exact heq.1.2.symm
+  have ht : listenSecret e (start ns e) now lis (ident d) y msgL =
+      .Commit (dialSignedBack kept msg) (dh x (.Ephemeral y 0#u64)) := by
+    rw [heq, dialSecret, hepk]
+  rw [ht] at hr ⊢
+  rcases secret_core _ sinv _ x y d lis kept st en hds lis d _ hls ⟨e, ns, now, msgL, rfl⟩ r hr
+    with ⟨o, ho⟩ | ho
+  · exact ⟨o, _, ho, extendsB_self _⟩
+  · refine ⟨d, kept, ho, ?_⟩
+    have := dialSecret_extends x kept msg
+    rwa [dialSecret, hepk] at this
+
 /-- No recipe computes a finished dialer's transcript, unless its listener's key leaked before
 the finish or a session that the transcript extends was compromised. -/
 theorem dialer_secret_prun (l : List Action) (hl : l.length ≤ Usize.max) (j : Nat)
@@ -633,29 +657,10 @@ theorem dialer_secret_prun (l : List Action) (hl : l.length ≤ Usize.max) (j : 
     (hr : pderive (prun l).known r = some t) :
     (∃ i, ∃ hi : i < j, (prun l).events[i]'(by omega) = .KeyCompromised lis) ∨
       SessionLeaked (prun l).events t := by
-  have inv := inv_prun l
-  have sinv := sinv_prun l hl
-  have hk := links_prun l
   obtain ⟨i, hi, hc⟩ := dial_auth_prun l j hj d lis t he
   rcases hc with hc | hc
-  · have hans : Event.ListenAnswered lis d t ∈ (prun l).events := hc ▸ List.getElem_mem _
-    have hfin : Event.DialFinished d lis t ∈ (prun l).events := he ▸ List.getElem_mem _
-    have hls := hk.answer _ _ _ hans
-    obtain ⟨e, ns, now, y, msgL, rfl⟩ := inv.sessions _ hls
-    obtain ⟨x, kept, st, en, msg, hds, heq⟩ := hk.dial _ _ _ hfin
-    have hepk : msg.epk = .Ephemeral y 0#u64 := by
-      simp only [dialSecret, dialSignedBack, listenSecret, listenSigned, Term.Commit.injEq] at heq
-      exact heq.1.2.symm
-    have ht : listenSecret e (start ns e) now lis (ident d) y msgL =
-        .Commit (dialSignedBack kept msg) (dh x (.Ephemeral y 0#u64)) := by
-      rw [heq, dialSecret, hepk]
-    rw [ht] at hr ⊢
-    rcases secret_core _ sinv _ x y d lis kept st en hds lis d _ hls ⟨e, ns, now, msgL, rfl⟩ r hr
-      with ⟨o, ho⟩ | ho
-    · exact .inr ⟨o, _, ho, extendsB_self _⟩
-    · refine .inr ⟨d, kept, ho, ?_⟩
-      have := dialSecret_extends x kept msg
-      rwa [dialSecret, hepk] at this
+  · exact .inr (shared_secret_prun l hl d lis t (he ▸ List.getElem_mem _)
+      ((links_prun l).answer _ _ _ (hc ▸ List.getElem_mem _)) r hr)
   · exact .inl ⟨i, hi, hc⟩
 
 /-- No recipe computes a listener's secret transcript whose dialer started with it, unless a

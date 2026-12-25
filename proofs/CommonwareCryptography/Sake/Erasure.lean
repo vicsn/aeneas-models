@@ -194,46 +194,43 @@ theorem listen_prefix {e e' : Bool} {ns ns' now now' l l' d d' : Std.U64} {y y' 
     simp_all
 
 /-- Once a dialer and its listener both finished with one transcript, no recipe computes it,
-unless the listener's key leaked before the dialer finished or a session that the transcript
-extends was compromised before both finished. -/
+unless a session that the transcript extends was compromised before both finished. -/
 theorem erasure_prun (l : List Action) (hl : l.length ≤ Usize.max) (t1 t2 : Nat)
     (h1 : t1 < (prun l).events.length) (h2 : t2 < (prun l).events.length) (d lis : Std.U64)
     (t : Term) (he1 : (prun l).events[t1] = .DialFinished d lis t)
     (he2 : (prun l).events[t2] = .ListenFinished lis d t) (r : Recipe)
     (hr : pderive (prun l).known r = some t) :
-    (∃ i, ∃ hi : i < t1, (prun l).events[i]'(by omega) = .KeyCompromised lis) ∨
-      ∃ c, c < max t1 t2 ∧ ∃ hc : c < (prun l).events.length, ∃ o k,
-        (prun l).events[c] = .SessionCompromised o k ∧ extendsB t k = true := by
-  rcases dialer_secret_prun l hl t1 h1 d lis t he1 r hr with hk | ⟨o, k, hm, hx⟩
-  · exact .inl hk
-  · right
-    have inv := inv_prun l
-    have hlk := links_prun l
-    have er := erased_prun l hl
-    obtain ⟨c, hc, hce⟩ := List.mem_iff_getElem.mp hm
-    refine ⟨c, ?_, hc, o, k, hce, hx⟩
-    obtain ⟨q, hq, hkq⟩ := er.owned o k hm
-    cases q with
-    | Dialer d' l' x' kept' st' en' =>
-      simp only [keptOf] at hkq; subst hkq
-      obtain ⟨x, kept, st, en, msg, hds, rfl⟩ := hlk.dial _ _ _ (he1 ▸ List.getElem_mem _)
-      obtain ⟨e, ns, now, hkd⟩ := inv.sessions _ hds
-      obtain ⟨e', ns', now', hkq⟩ := inv.sessions _ hq
-      rw [hkd, hkq] at hx
-      have heq := dial_prefix hx
-      rw [← hkq, ← hkd] at heq
-      have := er.before c t1 hc h1 o _ hce (by rw [he1]; exact ⟨x, msg, by rw [heq]⟩)
-      omega
-    | Listener l' d' t' =>
-      simp only [keptOf] at hkq; subst hkq
-      have hls := hlk.listen _ _ _ (he2 ▸ List.getElem_mem _)
-      obtain ⟨e, ns, now, y, msgL, hT⟩ := inv.sessions _ hls
-      obtain ⟨e', ns', now', y', msg', hq'⟩ := inv.sessions _ hq
-      rw [hT, hq'] at hx
-      have heq := listen_prefix hx
-      rw [← hq', ← hT] at heq
-      have := er.before c t2 hc h2 o _ hce (by rw [he2]; exact heq.symm)
-      omega
+    ∃ c, c < max t1 t2 ∧ ∃ hc : c < (prun l).events.length, ∃ o k,
+      (prun l).events[c] = .SessionCompromised o k ∧ extendsB t k = true := by
+  obtain ⟨o, k, hm, hx⟩ := shared_secret_prun l hl d lis t (he1 ▸ List.getElem_mem _)
+    ((links_prun l).listen _ _ _ (he2 ▸ List.getElem_mem _)) r hr
+  have inv := inv_prun l
+  have hlk := links_prun l
+  have er := erased_prun l hl
+  obtain ⟨c, hc, hce⟩ := List.mem_iff_getElem.mp hm
+  refine ⟨c, ?_, hc, o, k, hce, hx⟩
+  obtain ⟨q, hq, hkq⟩ := er.owned o k hm
+  cases q with
+  | Dialer d' l' x' kept' st' en' =>
+    simp only [keptOf] at hkq; subst hkq
+    obtain ⟨x, kept, st, en, msg, hds, rfl⟩ := hlk.dial _ _ _ (he1 ▸ List.getElem_mem _)
+    obtain ⟨e, ns, now, hkd⟩ := inv.sessions _ hds
+    obtain ⟨e', ns', now', hkq⟩ := inv.sessions _ hq
+    rw [hkd, hkq] at hx
+    have heq := dial_prefix hx
+    rw [← hkq, ← hkd] at heq
+    have := er.before c t1 hc h1 o _ hce (by rw [he1]; exact ⟨x, msg, by rw [heq]⟩)
+    omega
+  | Listener l' d' t' =>
+    simp only [keptOf] at hkq; subst hkq
+    have hls := hlk.listen _ _ _ (he2 ▸ List.getElem_mem _)
+    obtain ⟨e, ns, now, y, msgL, hT⟩ := inv.sessions _ hls
+    obtain ⟨e', ns', now', y', msg', hq'⟩ := inv.sessions _ hq
+    rw [hT, hq'] at hx
+    have heq := listen_prefix hx
+    rw [← hq', ← hT] at heq
+    have := er.before c t2 hc h2 o _ hce (by rw [he2]; exact heq.symm)
+    omega
 
 open Classical in
 theorem erasure_true (input : formal.claims.inputs.Erasure) :
@@ -269,28 +266,25 @@ theorem erasure_true (input : formal.claims.inputs.Erasure) :
         · by_cases ht : t' = t
           · subst hl' hd ht
             simp only [bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, ne_ok, ne_eq,
-              not_true_eq_false, decide_false, bind_ok, deref_val, clone_ok, witnessed_key_leaked_ok, witnessed_session_leaked_ok,
+              not_true_eq_false, decide_false, bind_ok, deref_val, clone_ok, witnessed_session_leaked_ok,
               computes_ok, ite_ok]
             have hmax : (if dialed < answered then answered else dialed).val =
                 max dialed.val answered.val := by
               split_ifs with h <;> simp only [UScalar.lt_equiv] at * <;> omega
             generalize (if dialed < answered then answered else dialed) = both at hmax ⊢
-            split_ifs with hA hB
+            split_ifs with hB
             · rfl
-            · rfl
-            · simp only [decide_eq_true_eq] at hA hB
+            · simp only [decide_eq_true_eq] at hB
               rcases hpd : pderive w.known.val r with _ | u
               · simp
               · by_cases hu : u = t'
                 · subst hu
                   rw [hkn] at hpd
                   rcases erasure_prun actions.val (by omega) dialed.val answered.val p1 p2
-                    d' l' u ha hb r hpd with ⟨i, hi, hc⟩ | ⟨c, hc, hc', o, k, hce, hx⟩
-                  · exact absurd ⟨i, Nat.zero_le _, hi, by rw [hev]; omega,
-                      by simp [hev, hc, satisfiesB]⟩ hA
-                  · refine absurd ⟨c, Nat.zero_le _, ?_, by rw [hev]; exact hc',
-                      by simp [hev, hce, satisfiesB, hx]⟩ hB
-                    rw [hmax]; exact hc
+                    d' l' u ha hb r hpd with ⟨c, hc, hc', o, k, hce, hx⟩
+                  refine absurd ⟨c, Nat.zero_le _, ?_, by rw [hev]; exact hc',
+                    by simp [hev, hce, satisfiesB, hx]⟩ hB
+                  rw [hmax]; exact hc
                 · simp [hu]
           · simp [ht]
         · simp [hd]
