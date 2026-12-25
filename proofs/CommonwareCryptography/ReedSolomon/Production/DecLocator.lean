@@ -235,10 +235,11 @@ theorem range_contains_ok (a b i : Std.Usize) :
       core.cmp.PartialOrdUsize { start := a, «end» := b } i =
       .ok (decide (a.val ≤ i.val ∧ i.val < b.val)) := by
   apply ok_of_spec
-  unfold core.ops.range.Range.contains core.ops.range.RangeBounds.contains.default
-  simp only [core.ops.range.RangeBoundsRange, core.ops.range.RangeBoundsRange.start_bound,
+  unfold core.ops.range.Range.contains
+  try unfold core.ops.range.RangeBounds.contains.default
+  try simp only [core.ops.range.RangeBoundsRange, core.ops.range.RangeBoundsRange.start_bound,
     core.ops.range.RangeBoundsRange.end_bound, Std.bind_ok]
-  simp only [core.cmp.impls.PartialOrdShared.le, core.cmp.impls.PartialOrdShared.lt]
+  try simp only [core.cmp.impls.PartialOrdShared.le, core.cmp.impls.PartialOrdShared.lt]
   by_cases h1 : a.val ≤ i.val <;> by_cases h2 : i.val < b.val <;>
     simp [h1, h2, core.cmp.PartialOrdUsize, core.cmp.impls.PartialOrdUsize.le,
       core.cmp.impls.PartialOrdUsize.lt]
