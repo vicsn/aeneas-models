@@ -7,7 +7,7 @@ public import CommonwareStorage.Merkle.Verify
 
 /-! # What a proof of a keyless operation binds
 
-Proofs of `value_binding` and `commit_binding` in `storage/src/qmdb/formal/claims.rs`: once
+Proofs of `value_binding` and `last_operation_binding` in `storage/src/qmdb/formal/claims.rs`: once
 production's public range verifier accepts both single-operation proofs, the roots it rebuilt are
 those of `range_root` on the operations' encodings (`RangeBridge.lean`; the verifier reads only the
 bytes of the elements its iterator yields, `Congr` below), which `root_digest` gives too
@@ -1343,11 +1343,6 @@ theorem value_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI C
   simp only [surface.location_as_u64_eq, surface.nodes_new_eq, qmdb.hasher,
     merkle.hasher.Standard.new, qmdb.ROOT_BAGGING, Std.bind_ok, lift]
   step*
-  have ho : o = some peaks_a := ‹_›
-  have ho1 : o1 = some peaks_b := ‹_›
-  subst ho ho1
-  have hva' : ValidFrom peaks_a.val 0 pa.leaves.1.val := by simpa [deref_val] using b3_post.mp ‹_›
-  have hvb' : ValidFrom peaks_b.val 0 pb.leaves.1.val := by simpa [deref_val] using b4_post.mp ‹_›
   have rooma : pa.digests.deref.length < Usize.max := by
     have h := pa.digests.deref.property
     have : pa.digests.len.val ≠ Usize.max := fun e => ‹¬pa.digests.len = core.num.Usize.MAX›
@@ -1364,20 +1359,20 @@ theorem value_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI C
     scalar_tac
   obtain ⟨ba, hba_eq, hba⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst oa (b_post.mp ‹_›))
   obtain ⟨bb, hbb_eq, hbb⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst ob (b1_post.mp ‹_›))
-  replace hba_eq : (opVarEncodeInst AI.FamilyInst).encode o2 = ok ba := by
-    rcases oa with v | ⟨_ | m, f⟩ <;> simpa [o2_post] using hba_eq
-  replace hbb_eq : (opVarEncodeInst AI.FamilyInst).encode o3 = ok bb := by
-    rcases ob with v | ⟨_ | m, f⟩ <;> simpa [o3_post] using hbb_eq
+  replace hba_eq : (opVarEncodeInst AI.FamilyInst).encode o = ok ba := by
+    rcases oa with v | ⟨_ | m, f⟩ <;> simpa [o_post] using hba_eq
+  replace hbb_eq : (opVarEncodeInst AI.FamilyInst).encode o1 = ok bb := by
+    rcases ob with v | ⟨_ | m, f⟩ <;> simpa [o1_post] using hbb_eq
   simp only [alloc.vec.Vec.index, core.slice.index.SliceIndexRangeFullSlice,
     core.slice.index.SliceIndexRangeFullSlice.index, Std.bind_ok]
-  step with verify_ext_one.spec put ret pa location ops_a.slice oa (b_post.mp ‹_›) o2 ba (by rcases oa with v | ⟨_ | m, f⟩ <;> simpa using o2_post) (by exact ops_a_post) hba root rooma
-    (fun _ _ _ => ⟨peaks_a, o_post, hva'⟩)
+  step with verify_ext_one.spec put ret pa location ops_a.slice oa (b_post.mp ‹_›) o ba (by rcases oa with v | ⟨_ | m, f⟩ <;> simpa using o_post) (by exact ops_a_post) hba root rooma
+    (surface.family_peaks_valid ret.family _ _)
   split
-  · step with verify_ext_one.spec put ret pb location ops_b.slice ob (b1_post.mp ‹_›) o3 bb (by rcases ob with v | ⟨_ | m, f⟩ <;> simpa using o3_post) (by exact ops_b_post) hbb root roomb
-      (fun _ _ _ => ⟨peaks_b, o1_post, hvb'⟩)
+  · step with verify_ext_one.spec put ret pb location ops_b.slice ob (b1_post.mp ‹_›) o1 bb (by rcases ob with v | ⟨_ | m, f⟩ <;> simpa using o1_post) (by exact ops_b_post) hbb root roomb
+      (surface.family_peaks_valid ret.family _ _)
     split
-    · obtain ⟨ra, hra, ina, acca⟩ := b5_post ‹_›
-      obtain ⟨rb, hrb, inb, accb⟩ := b6_post ‹_›
+    · obtain ⟨ra, hra, ina, acca⟩ := b3_post ‹_›
+      obtain ⟨rb, hrb, inb, accb⟩ := b4_post ‹_›
       step; step; step; step; step
       · simp [Slice.length, deref_val, ea_post]
       step; step
@@ -1391,12 +1386,12 @@ theorem value_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI C
         apply Slice.ext; simp [deref_val, Slice.from_val, ea_post, hva]
       have heb : eb.deref = Slice.from [bb] (by simp; scalar_tac) := by
         apply Slice.ext; simp [deref_val, Slice.from_val, eb_post, hvb]
-      have hb5 : b7 = ba := by simpa [hea, Slice.from_val] using b7_post
-      have hb6 : b8 = bb := by simpa [heb, Slice.from_val] using b8_post
+      have hb5 : b5 = ba := by simpa [hea, Slice.from_val] using b5_post
+      have hb6 : b6 = bb := by simpa [heb, Slice.from_val] using b6_post
       have ha_eq : ba.data.deref = a := by
         apply Slice.ext; simp [deref_val, a_post, hb5]
-      have hb_eq : bb.data.deref = b9 := by
-        apply Slice.ext; simp [deref_val, b9_post, hb6]
+      have hb_eq : bb.data.deref = b7 := by
+        apply Slice.ext; simp [deref_val, b7_post, hb6]
       rw [ha_eq] at acca
       rw [hb_eq] at accb
       have hlea : UScalar.cast UScalarTy.U64 ea.deref.len = 1#u64 := by
@@ -1412,36 +1407,31 @@ theorem value_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI C
       step*
       · -- Equal encodings of different operations: the metadata encodings conflict.
         have h : encV oa = encV ob := by
-          have := congrArg Slice.val (b11_post.mp ‹_›)
-          simpa [a_post, b9_post, hb5, hb6, hba, hbb] using this
+          have := congrArg Slice.val (b9_post.mp ‹_›)
+          simpa [a_post, b7_post, hb5, hb6, hba, hbb] using this
         rcases encV_inj oa ob h with same | conflict
         · exact absurd (b2_post.mpr same) ‹¬b2 = true›
         · exact r_post.mpr conflict
       all_goals
-        have cond : a ≠ b9 ∨ pa.leaves.1 ≠ pb.leaves.1 ∨ pa.inactive_peaks ≠ pb.inactive_peaks :=
-          Or.inl (fun h => ‹¬b11 = true› (b11_post.mpr h))
-        obtain ⟨c, hc, coll⟩ := o4_post cond ra rb ina acca inb accb (b10_post.mp ‹_›)
+        have cond : a ≠ b7 ∨ pa.leaves.1 ≠ pb.leaves.1 ∨ pa.inactive_peaks ≠ pb.inactive_peaks :=
+          Or.inl (fun h => ‹¬b9 = true› (b9_post.mpr h))
+        obtain ⟨c, hc, coll⟩ := o2_post cond ra rb ina acca inb accb (b8_post.mp ‹_›)
         simp_all
     · simp
   · simp
 
 set_option maxHeartbeats 4000000 in
-theorem commit_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI CHI)
-    (input : claims.inputs.CommitBinding F D) :
-    claims.commit_binding AI CHI input ⦃ r => r = true ⦄ := by
+theorem last_operation_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI CHI)
+    (input : claims.inputs.LastOperationBinding F D) :
+    claims.last_operation_binding AI CHI input ⦃ r => r = true ⦄ := by
   have sret := surface.standard_returns ret
   let hasher : merkle.hasher.Standard H := ⟨(), merkle.Bagging.BackwardFold⟩
   have law := surface.lawful sret hasher
   obtain ⟨root, ⟨la, oa, pa⟩, ⟨lb, ob, pb⟩⟩ := input
-  unfold claims.commit_binding
+  unfold claims.last_operation_binding
   simp only [surface.location_as_u64_eq, surface.nodes_new_eq, qmdb.hasher,
     merkle.hasher.Standard.new, qmdb.ROOT_BAGGING, Std.bind_ok, lift]
   step*
-  have ho : o = some peaks_a := ‹_›
-  have ho1 : o1 = some peaks_b := ‹_›
-  subst ho ho1
-  have hva' : ValidFrom peaks_a.val 0 pa.leaves.1.val := by simpa [deref_val] using b5_post.mp ‹_›
-  have hvb' : ValidFrom peaks_b.val 0 pb.leaves.1.val := by simpa [deref_val] using b6_post.mp ‹_›
   have rooma : pa.digests.deref.length < Usize.max := by
     have h := pa.digests.deref.property
     have : pa.digests.deref.len.val ≠ Usize.max := fun e =>
@@ -1454,22 +1444,22 @@ theorem commit_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI 
       ‹¬pb.digests.deref.len = core.num.Usize.MAX› (UScalar.eq_of_val_eq (by simpa using e))
     simp at this
     scalar_tac
-  obtain ⟨ba, hba_eq, hba⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst oa (b2_post.mp ‹_›))
-  obtain ⟨bb, hbb_eq, hbb⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst ob (b3_post.mp ‹_›))
-  replace hba_eq : (opVarEncodeInst AI.FamilyInst).encode o2 = ok ba := by
-    rcases oa with v | ⟨_ | m, f⟩ <;> simpa [o2_post] using hba_eq
-  replace hbb_eq : (opVarEncodeInst AI.FamilyInst).encode o3 = ok bb := by
-    rcases ob with v | ⟨_ | m, f⟩ <;> simpa [o3_post] using hbb_eq
+  obtain ⟨ba, hba_eq, hba⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst oa (b_post.mp ‹_›))
+  obtain ⟨bb, hbb_eq, hbb⟩ := spec_exists (operation_encode_variable.spec AI.FamilyInst ob (b1_post.mp ‹_›))
+  replace hba_eq : (opVarEncodeInst AI.FamilyInst).encode o = ok ba := by
+    rcases oa with v | ⟨_ | m, f⟩ <;> simpa [o_post] using hba_eq
+  replace hbb_eq : (opVarEncodeInst AI.FamilyInst).encode o1 = ok bb := by
+    rcases ob with v | ⟨_ | m, f⟩ <;> simpa [o1_post] using hbb_eq
   simp only [alloc.vec.Vec.index, core.slice.index.SliceIndexRangeFullSlice,
     core.slice.index.SliceIndexRangeFullSlice.index, Std.bind_ok]
-  step with verify_ext_one.spec put ret pa la ops_a.slice oa (b2_post.mp ‹_›) o2 ba (by rcases oa with v | ⟨_ | m, f⟩ <;> simpa using o2_post) (by exact ops_a_post) hba root rooma
-    (fun _ _ _ => ⟨peaks_a, o_post, hva'⟩)
+  step with verify_ext_one.spec put ret pa la ops_a.slice oa (b_post.mp ‹_›) o ba (by rcases oa with v | ⟨_ | m, f⟩ <;> simpa using o_post) (by exact ops_a_post) hba root rooma
+    (surface.family_peaks_valid ret.family _ _)
   split
-  · step with verify_ext_one.spec put ret pb lb ops_b.slice ob (b3_post.mp ‹_›) o3 bb (by rcases ob with v | ⟨_ | m, f⟩ <;> simpa using o3_post) (by exact ops_b_post) hbb root roomb
-      (fun _ _ _ => ⟨peaks_b, o1_post, hvb'⟩)
+  · step with verify_ext_one.spec put ret pb lb ops_b.slice ob (b1_post.mp ‹_›) o1 bb (by rcases ob with v | ⟨_ | m, f⟩ <;> simpa using o1_post) (by exact ops_b_post) hbb root roomb
+      (surface.family_peaks_valid ret.family _ _)
     split
-    · obtain ⟨ra, hra, ina, acca⟩ := b7_post ‹_›
-      obtain ⟨rb, hrb, inb, accb⟩ := b8_post ‹_›
+    · obtain ⟨ra, hra, ina, acca⟩ := b3_post ‹_›
+      obtain ⟨rb, hrb, inb, accb⟩ := b4_post ‹_›
       step; step; step; step; step
       · simp [Slice.length, deref_val, ea_post]
       step; step
@@ -1483,12 +1473,12 @@ theorem commit_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI 
         apply Slice.ext; simp [deref_val, Slice.from_val, ea_post, hva]
       have heb : eb.deref = Slice.from [bb] (by simp; scalar_tac) := by
         apply Slice.ext; simp [deref_val, Slice.from_val, eb_post, hvb]
-      have hb7 : b9 = ba := by simpa [hea, Slice.from_val] using b9_post
-      have hb8 : b10 = bb := by simpa [heb, Slice.from_val] using b10_post
+      have hb7 : b5 = ba := by simpa [hea, Slice.from_val] using b5_post
+      have hb8 : b6 = bb := by simpa [heb, Slice.from_val] using b6_post
       have ha_eq : ba.data.deref = a := by
         apply Slice.ext; simp [deref_val, a_post, hb7]
-      have hb_eq : bb.data.deref = b11 := by
-        apply Slice.ext; simp [deref_val, b11_post, hb8]
+      have hb_eq : bb.data.deref = b7 := by
+        apply Slice.ext; simp [deref_val, b7_post, hb8]
       rw [ha_eq] at acca
       rw [hb_eq] at accb
       have hlea : UScalar.cast UScalarTy.U64 ea.deref.len = 1#u64 := by
@@ -1502,26 +1492,26 @@ theorem commit_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI 
       rw [hrb]
       simp only [Std.bind_ok, uncurry]
       step*
-      -- Equal encodings of different commits: the metadata encodings conflict.
+      -- Equal encodings of different operations: the metadata encodings conflict.
       all_goals first
         | (have h : encV oa = encV ob := by
-             have := congrArg Slice.val (b13_post.mp ‹_›)
-             simpa [a_post, b11_post, hb7, hb8, hba, hbb] using this
+             have := congrArg Slice.val (b9_post.mp ‹_›)
+             simpa [a_post, b7_post, hb7, hb8, hba, hbb] using this
            rcases encV_inj oa ob h with same | conflict
-           · exact absurd (b4_post.mpr same) ‹¬b4 = true›
+           · exact absurd (b2_post.mpr same) ‹¬b2 = true›
            · exact r_post.mpr conflict
            done)
         | skip
-      -- Otherwise the elements or the sizes differ, and both commits are last, so at one
+      -- Otherwise the elements or the sizes differ, and both operations are last, so at one
       -- location if the sizes agree: `extract_root` finds the collision.
       all_goals
-        have cond : (a ≠ b11 ∧ la.1 = lb.1) ∨ pa.leaves.1 ≠ pb.leaves.1 ∨
+        have cond : (a ≠ b7 ∧ la.1 = lb.1) ∨ pa.leaves.1 ≠ pb.leaves.1 ∨
             pa.inactive_peaks ≠ pb.inactive_peaks := by
           first
             | exact Or.inr (Or.inr ‹¬pa.inactive_peaks = pb.inactive_peaks›)
             | exact Or.inr (Or.inl ‹¬pa.leaves.1 = pb.leaves.1›)
             | (left
-               refine ⟨fun h => ‹¬b13 = true› (b13_post.mpr h), ?_⟩
+               refine ⟨fun h => ‹¬b9 = true› (b9_post.mpr h), ?_⟩
                have e1 : la.1.val = i1.val := by simpa using ‹¬(la.1 != i1) = true›
                have e2 : lb.1.val = i3.val := by simpa using ‹¬(lb.1 != i3) = true›
                have e3 := congrArg UScalar.val ‹pa.leaves.1 = pb.leaves.1›
@@ -1529,7 +1519,7 @@ theorem commit_binding_true (put : VecPutSlice) (ret : surface.CryptoReturns AI 
                omega)
         try rw [‹pa.leaves.1 = pb.leaves.1›] at cond ina acca
         try rw [‹pa.inactive_peaks = pb.inactive_peaks›] at cond acca
-        obtain ⟨c, hc, coll⟩ := o4_post cond ra rb ina acca inb accb (b12_post.mp ‹_›)
+        obtain ⟨c, hc, coll⟩ := o2_post cond ra rb ina acca inb accb (b8_post.mp ‹_›)
         simp_all
     · simp
   · simp

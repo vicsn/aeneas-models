@@ -341,11 +341,86 @@ theorem ok_or_try_err {α ε : Type _} (o : Option α) (e : ε) (r : core.result
     subst h2
     simp_all
 
+namespace range_complete
+
+omit law ae in
+/-- Over valid peaks, the peak at `first`, the first that does not end before `s < n`, exists and
+starts at or before `s`. -/
+theorem rh_first_holds (peaks : List element.Peak) (n s : Nat) (v : ValidFrom peaks 0 n)
+    (hsn : s < n) (first : Nat)
+    (h4 : ∀ j (h : j < peaks.length), j < first → EndsBefore peaks[j] s)
+    (h5 : ∀ h : first < peaks.length, ¬EndsBefore peaks[first] s) :
+    ∃ h : first < peaks.length, peaks[first].start.val ≤ s := by
+  obtain ⟨j, hj, hh⟩ := validFrom_cover peaks 0 n v s (by omega) hsn
+  simp only [HoldsLoc] at hh
+  have hjf : first ≤ j := by
+    by_contra hc
+    have := h4 j hj (by omega)
+    simp only [EndsBefore] at this
+    omega
+  have hf : first < peaks.length := by omega
+  refine ⟨hf, ?_⟩
+  by_cases he : j = first
+  · subst he; exact hh.2.1
+  · have hm := validFrom_mono peaks 0 n v first j hf hj (by omega)
+    have := hh.2.1
+    have := Nat.two_pow_pos peaks[first].height.val
+    omega
+
+omit law ae in
+/-- Over valid peaks, `range_layout` finds a peak overlapping a nonempty range inside the
+structure. -/
+theorem rh_layout_some (peaks : Slice element.Peak) (inactive : Std.Usize) (backward : Bool)
+    (s e : Std.U64) (n : Nat) (v : ValidFrom peaks.val 0 n) (hse : s.val < e.val) (hsn : s.val < n)
+    (hI : inactive.val ≤ peaks.length) :
+    range.range_layout peaks inactive backward s e ⦃ o => o ≠ none ⦄ := by
+  unfold range.range_layout
+  step*
+  · exfalso
+    obtain ⟨hf, hst⟩ := rh_first_holds peaks.val n s.val v hsn first.val
+      (fun j h hj => first_post2 j h (Nat.zero_le _) hj) first_post3
+    subst_vars
+    have := last_post3 hf
+    omega
+  all_goals (split <;> split <;> step*)
+
+end range_complete
+
+/-- The geometry of the honest structure is valid: its peaks tile its leaves, and `inactive` of them
+exist. -/
+def Geometry (n : Std.U64) (inactive : Std.Usize) : Prop :=
+  ∃ peaks, peaksF law n = some peaks ∧ peaks.length ≤ 64 ∧ ValidFrom peaks.val 0 n.val ∧
+    inactive.val ≤ peaks.length
+
+omit law ae in
+/-- `range_layout.spec`, and that the layout exists over valid peaks. -/
+theorem range_layout.spec_some (peaks : Slice element.Peak) (inactive : Std.Usize)
+    (backward : Bool) (s e : Std.U64) :
+    range.range_layout peaks inactive backward s e ⦃ o =>
+      (∀ n, ValidFrom peaks.val 0 n → s.val < e.val → s.val < n → inactive.val ≤ peaks.length → o ≠ none) ∧
+      ∀ l, o = some l →
+      l.first.val < l.last.val ∧ l.last.val ≤ peaks.length ∧ inactive.val ≤ peaks.length ∧
+      (∀ j (h : j < peaks.length), j < l.first.val → EndsBefore peaks.val[j] s.val) ∧
+      (∀ h : l.first.val < peaks.length, ¬EndsBefore peaks.val[l.first.val] s.val) ∧
+      (∀ j (h : j < peaks.length), l.first.val ≤ j → j < l.last.val →
+        peaks.val[j].start.val < e.val) ∧
+      (∀ h : l.last.val < peaks.length, e.val ≤ peaks.val[l.last.val].start.val) ∧
+      l.folded.val = (if backward then min inactive.val l.first.val else l.first.val) ∧
+      l.listed_after.val = (if backward then min (inactive.val - l.last.val)
+        (peaks.length - l.last.val) else peaks.length - l.last.val) ⦄ := by
+  obtain ⟨o, ho, hp⟩ := spec_exists (range_layout.spec peaks inactive backward s e)
+  rw [ho, Std.WP.spec_ok]
+  refine ⟨fun n v hse hsn hI => ?_, hp⟩
+  have := range_complete.rh_layout_some peaks inactive backward s e n v hse hsn hI
+  rwa [ho, Std.WP.spec_ok] at this
+
+attribute [-step] range_layout.spec in
+attribute [local step] range_layout.spec_some in
 set_option maxHeartbeats 4000000 in
 include law ae in
 /-- Over every location of the structure, with no digest, `range_list`, collecting, lists the
 honest digests of the peaks, to fold as many as are inactive, and appends every honest node. It
-fails only with `InvalidSize`. -/
+fails only with `InvalidSize`, on an invalid geometry. -/
 theorem range_list_full (n : Std.U64) (inactive : Std.Usize) (els : Slice E)
     (digests : Slice D) (collected : alloc.vec.Vec (Std.U64 × D)) (hn : n.val = els.length)
     (pos : 0 < n.val) (hd : digests.length = 0)
@@ -357,19 +432,23 @@ theorem range_list_full (n : Std.U64) (inactive : Std.Usize) (els : Slice E)
           L.list.val = peaks.val.map (peakDigestN law (elemOf ae els.val)) ∧
           L.to_fold = inactive ∧
           r.2.val = collected.val ++ peakBelowN law (elemOf ae els.val) peaks.val
-      | .Err e => e = .InvalidSize ⦄ := by
+      | .Err e => e = .InvalidSize ∧ ¬ Geometry law n inactive ⦄ := by
   unfold range.range_list
   have htot : ∀ (peaks : Slice element.Peak) (k last : Std.Usize) (e : Std.U64) (x : Nat),
       ValidFrom (peaks.val.drop k.val) x e.val →
       range.total_siblings peaks k last 0#u64 e ⦃ r => r = some 0#usize ⦄ :=
     fun peaks k last e x v => total_siblings_full peaks last 0#u64 e rfl _ k x rfl v
   step*
+  · -- More than 64 peaks.
+    rintro ⟨ps, h1, h2, -⟩
+    rw [← o_post, (r_post _).mp (try_cont r cf _ cf_post ‹_›), Option.some.injEq] at h1
+    subst h1; scalar_tac
   rename' val => peaks, val1 => layout
   have hvalid : ValidFrom peaks.val 0 n.val := by simpa [deref_val] using b_post.mp ‹b = true›
   have hend : «end».val = n.val := by omega
   have hplen : peaks.deref.length = peaks.val.length := by simp [Slice.length, deref_val]
   obtain ⟨hl1, hl2, hl3, hl4, hl5, hl6, hl7, hl8, hl9⟩ :=
-    o1_post layout ((r1_post _).mp (try_cont r1 cf1 _ cf1_post ‹_›))
+    o1_post1 layout ((r1_post _).mp (try_cont r1 cf1 _ cf1_post ‹_›))
   simp only [hplen, deref_val] at hl2 hl3 hl4 hl5 hl6 hl7 hl8 hl9
   have hfirst : layout.first.val = 0 := by
     by_contra hne
@@ -421,13 +500,59 @@ theorem range_list_full (n : Std.U64) (inactive : Std.Usize) (els : Slice E)
     simpa [foldCountN] using i13_post
   · subst_vars
     simpa [deref_val] using r3_post1
-  all_goals first
-    | (have hres := ok_or_try_err o1 _ r1 cf1 _ cf1_post r1_post r1_post1 ‹_›
-       subst r3_post
-       simp_all)
-    | (have hres := ok_or_try_err o _ r cf _ cf_post r_post r_post1 ‹_›
-       subst r3_post
-       simp_all)
+  · -- No layout.
+    have hn1 : o1 = none := by
+      rcases o1 with _ | w
+      · rfl
+      · have := (r1_post w).mpr rfl
+        simp_all
+    have hres := ok_or_try_err o1 _ r1 cf1 _ cf1_post r1_post r1_post1 ‹_›
+    subst r3_post
+    refine ⟨by simp_all, ?_⟩
+    rintro ⟨ps, h1, -, h3, h4⟩
+    rw [← o_post, (r_post _).mp (try_cont r cf _ cf_post ‹_›), Option.some.injEq] at h1
+    subst h1
+    exact o1_post n.val (by simpa [deref_val] using h3) (by simp only [end_post]; omega) pos
+      (by simpa [Slice.length, deref_val] using h4) hn1
+  · -- The peaks do not tile the leaves.
+    rintro ⟨ps, h1, -, h3, -⟩
+    rw [← o_post, (r_post _).mp (try_cont r cf _ cf_post ‹_›), Option.some.injEq] at h1
+    subst h1; exact ‹¬b = true› (b_post.mpr (by simpa [deref_val] using h3))
+  · -- No peaks.
+    have hn1 : o = none := by
+      rcases o with _ | w
+      · rfl
+      · have := (r_post w).mpr rfl
+        simp_all
+    have hres := ok_or_try_err o _ r cf _ cf_post r_post r_post1 ‹_›
+    subst r3_post
+    refine ⟨by simp_all, ?_⟩
+    rintro ⟨ps, h1, -⟩
+    rw [← o_post, hn1] at h1; simp at h1
+
+omit ae in
+/-- `fold_peaks` of a nonempty list folds as many entries as it has or fewer. -/
+theorem foldPeaksN_ne_none (l : List D) (toFold : Nat) (hne : l ≠ []) (hle : toFold ≤ l.length) :
+    foldPeaksN law l toFold ≠ none := by
+  have hpos := List.length_pos_iff.mpr hne
+  have some_of : ∀ (m i e : Nat) (acc : D), e - i = m → e ≤ l.length → foldFromN law l acc i e ≠ none := by
+    intro m
+    induction m with
+    | zero => intro i e acc h1 _; unfold foldFromN; rw [if_pos (by omega)]; simp
+    | succ m ih =>
+      intro i e acc h1 h2
+      unfold foldFromN
+      rw [if_neg (by omega), dif_pos (by omega)]
+      exact ih _ _ _ (by omega) h2
+  unfold foldPeaksN
+  rw [dif_neg hne]
+  simp only
+  rw [if_neg (by split <;> omega)]
+  split
+  · split
+    · rename_i h; exact absurd h (some_of _ _ _ _ rfl (by split <;> omega))
+    · split <;> split <;> simp
+  · exact some_of _ _ _ _ rfl (le_refl _)
 
 /-- The fold and commitment of the honest peak digests: the honest root. -/
 noncomputable def honestRootN (el : Nat → Slice Std.U8) (n : Std.U64) (inactive : Std.Usize)
@@ -437,8 +562,7 @@ noncomputable def honestRootN (el : Nat → Slice Std.U8) (n : Std.U64) (inactiv
 set_option maxHeartbeats 1000000 in
 include law ae in
 /-- Over every location of the structure, with no digest, `range_root`, collecting, returns the
-honest root and appends every honest node. It fails only with `InvalidSize` or
-`InvalidProof`. -/
+honest root and appends every honest node. It fails only on an invalid geometry. -/
 theorem range_root_full (n : Std.U64) (inactive : Std.Usize) (els : Slice E)
     (digests : Slice D) (collected : alloc.vec.Vec (Std.U64 × D)) (hn : n.val = els.length)
     (pos : 0 < n.val) (hd : digests.length = 0)
@@ -449,16 +573,15 @@ theorem range_root_full (n : Std.U64) (inactive : Std.Usize) (els : Slice E)
           ValidFrom peaks.val 0 n.val ∧
           honestRootN law (elemOf ae els.val) n inactive peaks.val = some root ∧
           r.2.val = collected.val ++ peakBelowN law (elemOf ae els.val) peaks.val
-      | .Err e => e = .InvalidSize ∨ e = .InvalidProof ⦄ := by
+      | .Err _ => ¬ Geometry law n inactive ⦄ := by
   unfold range.range_root
   step with range_list_full law ae n inactive els digests collected hn pos hd room
     as ⟨ r, collected1, hr ⟩
   cases r with
   | Err e =>
     simp only at hr ⊢
-    subst hr
-    simp [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    simpa [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] using hr.2
   | Ok listed =>
     simp only at hr ⊢
     obtain ⟨peaks, hpk, hsmall, hvalid, hlist, hfold, hcol⟩ := hr
@@ -481,5 +604,10 @@ theorem range_root_full (n : Std.U64) (inactive : Std.Usize) (els : Slice E)
       simp only [core.result.Result.Err.injEq] at h2
       subst h2
       simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+      rintro ⟨ps, h1, -, -, h4⟩
+      obtain rfl := Option.some.inj (hpk.symm.trans h1)
+      exact foldPeaksN_ne_none law _ _ (by rw [deref_val, hlist]; simp; intro h; rw [h] at hvalid
+                                           simp only [ValidFrom] at hvalid; omega)
+        (by rw [deref_val, hlist, hfold]; simpa using h4) (o_post.symm.trans ho)
 
 end commonware_storage.merkle.formal

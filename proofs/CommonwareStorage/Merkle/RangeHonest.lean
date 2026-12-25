@@ -250,29 +250,6 @@ theorem rh_rebuildPeaks (s e : Nat) (els : List E) (sibs : List D) (el : Nat →
 
 /-! ## Which peaks lie before, over and after the range -/
 
-/-- Over valid peaks, the peak at `first`, the first that does not end before `s < n`, exists and
-starts at or before `s`. -/
-theorem rh_first_holds (peaks : List element.Peak) (n s : Nat) (v : ValidFrom peaks 0 n)
-    (hsn : s < n) (first : Nat)
-    (h4 : ∀ j (h : j < peaks.length), j < first → EndsBefore peaks[j] s)
-    (h5 : ∀ h : first < peaks.length, ¬EndsBefore peaks[first] s) :
-    ∃ h : first < peaks.length, peaks[first].start.val ≤ s := by
-  obtain ⟨j, hj, hh⟩ := validFrom_cover peaks 0 n v s (by omega) hsn
-  simp only [HoldsLoc] at hh
-  have hjf : first ≤ j := by
-    by_contra hc
-    have := h4 j hj (by omega)
-    simp only [EndsBefore] at this
-    omega
-  have hf : first < peaks.length := by omega
-  refine ⟨hf, ?_⟩
-  by_cases he : j = first
-  · subst he; exact hh.2.1
-  · have hm := validFrom_mono peaks 0 n v first j hf hj (by omega)
-    have := hh.2.1
-    have := Nat.two_pow_pos peaks[first].height.val
-    omega
-
 theorem rh_classify (peaks : List element.Peak) (n s e : Nat) (v : ValidFrom peaks 0 n)
     (first last : Nat) (hfl : first ≤ last) (hl : last ≤ peaks.length)
     (h4 : ∀ j (h : j < peaks.length), j < first → EndsBefore peaks[j] s)
@@ -519,22 +496,6 @@ theorem rh_total (peaks : Slice element.Peak) (last : Std.Usize) (s e : Std.U64)
 theorem rh_spec_and {α : Type _} {m : Result α} {P Q : α → Prop} (h1 : m ⦃ x => P x ⦄)
     (h2 : m ⦃ x => Q x ⦄) : m ⦃ x => P x ∧ Q x ⦄ := by
   cases m <;> simp_all
-
-/-- Over valid peaks, `range_layout` finds a peak overlapping a nonempty range inside the
-structure. -/
-theorem rh_layout_some (peaks : Slice element.Peak) (inactive : Std.Usize) (backward : Bool)
-    (s e : Std.U64) (n : Nat) (v : ValidFrom peaks.val 0 n) (hse : s.val < e.val) (hsn : s.val < n)
-    (hI : inactive.val ≤ peaks.length) :
-    range.range_layout peaks inactive backward s e ⦃ o => o ≠ none ⦄ := by
-  unfold range.range_layout
-  step*
-  · exfalso
-    obtain ⟨hf, hst⟩ := rh_first_holds peaks.val n s.val v hsn first.val
-      (fun j h hj => first_post2 j h (Nat.zero_le _) hj) first_post3
-    subst_vars
-    have := last_post3 hf
-    omega
-  all_goals (split <;> split <;> step*)
 
 /-- The honest proof digests are the entries `range_list` reads before the siblings, then the
 siblings of the overlapping peaks. -/

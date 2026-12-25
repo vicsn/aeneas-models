@@ -4,6 +4,7 @@ public import CommonwareStorage.Merkle.MultiProof
 public import CommonwareStorage.Merkle.MultiSelects
 public import CommonwareStorage.Merkle.MultiReject
 public import CommonwareStorage.Merkle.MultiSortNodes
+public import CommonwareStorage.Merkle.Tiling
 
 /-! # `multi_completeness` returns `true`
 
@@ -98,6 +99,14 @@ theorem asc_of_sorted_nodup (l : List Std.U64) (hp : l.Pairwise (fun a b => a.va
   have : (l[j]'(by omega)).val ≠ (l[j + 1]'hj).val := fun e => h2 (UScalar.eq_of_val_eq e)
   omega
 
+/-- The positions that `sort_nodes` gives for nodes at distinct positions ascend strictly. -/
+theorem sorted_asc (ps : alloc.vec.Vec Std.U64) (ds : alloc.vec.Vec D) (nodes : List (Std.U64 × D))
+    (hlen : ps.length = ds.length) (perm : (ps.val.zip ds.val).Perm nodes) (hs : Ascends ps.val)
+    (hn : (nodes.map Prod.fst).Nodup) : AscFrom ps.val 0 := by
+  refine asc_of_sorted_nodup _ hs ?_
+  have := (perm.map Prod.fst).nodup_iff.mpr hn
+  rwa [List.map_fst_zip (le_of_eq hlen)] at this
+
 /-- `filterMap` of a function that finds a value for every entry. -/
 theorem filterMap_getD {α β : Type _} (f : α → Option β) (d : β) (l : List α)
     (h : ∀ x ∈ l, ∃ y, f x = some y) : l.filterMap f = l.map (fun x => (f x).getD d) := by
@@ -149,7 +158,16 @@ theorem multi_completeness_true {F H D E PT NT PHT : Type}
   dsimp only
   generalize alloc.vec.Vec.deref elementsV = elements
   generalize alloc.vec.Vec.deref chosenV = chosen
+  obtain ⟨mx, hmx⟩ := ret.family.max_leaves
   step*
+  · -- No structure has so many leaves.
+    rw [decide_eq_true_iff]
+    by_contra hc
+    obtain ⟨_, h, -⟩ := surface.family_peaks
+      (HI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI)
+      ret.family nodes leaves l l_post (by scalar_tac)
+    rw [h, ‹o = none›] at o_post; simp at o_post
+  rename' peaks => peaks0
   subst nodes_post
   have hleaves : leaves.val = elements.length := by
     rw [leaves_post]; exact cast_len_u64 elements
@@ -159,16 +177,28 @@ theorem multi_completeness_true {F H D E PT NT PHT : Type}
   have hpos : 0 < leaves.val := by
     have := (hsel 0 (by omega) (Nat.zero_le _)).1
     omega
+  obtain ⟨hpk0, hsmall0, hvalid0, hnodup0⟩ := surface.family_some law sret
+    (elemOf (leafBytes_blanket ae) elements.val) leaves peaks0 (by rw [o_post, ‹o = some peaks0›])
   step with range_root_full law (leafBytes_blanket ae) leaves inactive elements s
     (alloc.vec.Vec.new (Std.U64 × D)) hleaves hpos (by simp [s_post])
     (by simp [alloc.vec.Vec.new]; scalar_tac) as ⟨ r, honest_nodes, hr ⟩
   cases r with
-  | Err e => rcases hr with rfl | rfl <;> simp
+  | Err e => exact absurd ⟨peaks0, hpk0, hsmall0, hvalid0, by scalar_tac⟩ hr
   | Ok honest =>
     simp only at hr ⊢
     obtain ⟨peaks, hpk, hsmall, hvalid, hroot, hcol⟩ := hr
+    obtain rfl := Option.some.inj (hpk0.symm.trans hpk)
     have hels : elements.length ≤ U64.max := by scalar_tac
     step*
+    · -- The honest nodes have distinct positions.
+      refine absurd (sorted_asc sorted_positions sorted_digests _ sorted_positions_post
+        (by simpa [alloc.vec.Vec.new] using sorted_positions_post3)
+        (sorted_positions_post4 (by simp [Ascends, alloc.vec.Vec.new])) ?_) (by
+          simpa [deref_val] using b1_post.mp ‹b1 = true›)
+      rw [deref_val, hcol]
+      simpa [alloc.vec.Vec.new] using
+        ((peakEntriesN_perm law _ peaks0.val).map Prod.fst).nodup_iff.mp hnodup0
+    rename' peaks0 => peaks
     have ae' : ∀ s, ∃ s',
         (Shared0T.Insts.CoreConvertAsRef (Slice.Insts.CoreConvertAsRefSlice Std.U8)).as_ref s =
           ok s' := fun s => ⟨s, rfl⟩

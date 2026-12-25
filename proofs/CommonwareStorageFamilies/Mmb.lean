@@ -148,6 +148,75 @@ theorem p2l_some (n : Nat) (pos : U64) (h : pos.val = mmb n) (hpos : pos.val ≤
   · exact ⟨m, eo, mmb_strictMono.injective (by omega)⟩
   · exact absurd h.symm (hm n)
 
+local notation "node" => merkle.mmb.formal.claims.terms.node
+
+theorem max_leaves : merkle.mmb.Family.Insts.Commonware_storageMerkleFamilyPeakIteratorPIntoIterU32.MAX_LEAVES
+    = loc 4611686018427387934#u64 := by
+  unfold merkle.mmb.Family.Insts.Commonware_storageMerkleFamilyPeakIteratorPIntoIterU32.MAX_LEAVES
+  rfl
+
+/-- The heights and first leaves of the nodes of valid MMBs. -/
+def Dom (s h : Nat) : Prop :=
+  h ≤ 62 ∧ 2 ^ h ∣ s ∧ if h = 0 then s < 2 ^ 62 + 30 else birthOf s h < 2 ^ 62 + 30
+
+/-- `terms::node` gives the positions `mmbNode` of the nodes in `Dom`, and no others. -/
+theorem node_eq (s : U64) (h : U32) :
+    (Dom s.val h.val ∧ ∃ p, node (s, ()) h = ok (some (at_ p)) ∧ p.val = mmbNode s.val h.val) ∨
+      (¬ Dom s.val h.val ∧ node (s, ()) h = ok none) := by
+  unfold merkle.mmb.formal.claims.terms.node
+  rw [max_leaves]
+  by_cases h0 : h = 0#u32
+  · subst h0
+    by_cases h1 : s.val < 2 ^ 62 + 30
+    · obtain ⟨p, ep, hp⟩ := l2p_eq s (by omega)
+      have h1' : ¬ 4611686018427387934 ≤ s.val := by omega
+      exact Or.inl ⟨⟨by simp, by simp, by simpa using h1⟩, p, by simp [h1', ep], by simp [mmbNode, hp]⟩
+    · have h1' : 4611686018427387934 ≤ s.val := by omega
+      exact Or.inr ⟨fun d => h1 (by simpa using d.2.2), by simp [h1']⟩
+  have h0' := ne_zero32 h0
+  by_cases h1 : h.val ≤ 62
+  swap
+  · have h1' : 62 < h.val := by omega
+    exact Or.inr ⟨fun d => h1 d.1, by simp [h0, h1']⟩
+  have h1' : ¬ 62 < h.val := by omega
+  have hbirth : s.val ≤ birthOf s.val h.val := by
+    have := pow_pos2 (h.val - 1); unfold birthOf; omega
+  by_cases h2 : 4611686018427387934 ≤ s.val
+  · refine Or.inr ⟨fun d => ?_, by simp [h0, h1', h2]⟩
+    have := d.2.2; rw [if_neg h0'] at this; omega
+  have hp : 2 ^ h.val ≤ 2 ^ 62 := pow_le h1
+  have hp0 := pow_pos2 h.val
+  obtain ⟨w, ew, hw⟩ := shl 1#u64 h (by omega) (by simp; omega)
+  simp at hw
+  obtain ⟨m, em, hm⟩ := ex_of_spec (UScalar.rem_spec s (y := w) (by omega))
+  by_cases h3 : m.val = 0
+  swap
+  · refine Or.inr ⟨fun d => h3 ?_, by simp [h0, h1', h2, ew, em, h3]⟩
+    rw [hm, hw]; exact Nat.mod_eq_zero_of_dvd d.2.1
+  have hd : 2 ^ h.val ∣ s.val := Nat.dvd_of_mod_eq_zero (by rw [← hw, ← hm]; exact h3)
+  obtain ⟨g, eg, hg⟩ := sub h 1#u32 (by show 1 ≤ h.val; omega)
+  simp at hg
+  have p1 : 2 ^ (h.val - 1) ≤ 2 ^ 61 := pow_le (by omega)
+  have p2 := pow_pos2 (h.val - 1)
+  obtain ⟨d3, ed, hd3⟩ := shl 3#u64 g (by omega) (by rw [hg]; simp; omega)
+  rw [hg] at hd3; simp at hd3
+  obtain ⟨d2, ed2, hd2⟩ := sub d3 2#u64 (by simp; omega)
+  simp at hd2
+  obtain ⟨b, eb, hb⟩ := add s d2 (by rw [max64]; omega)
+  have hbv : b.val = birthOf s.val h.val := by unfold birthOf; omega
+  by_cases h4 : b.val < 2 ^ 62 + 30
+  · obtain ⟨q, eq, hq⟩ := l2p_eq b (by omega)
+    have hle : mmb b.val ≤ 2 * b.val := by unfold mmb; omega
+    obtain ⟨p, ep, hpv⟩ := add q 1#u64 (by rw [max64]; simp; omega)
+    simp at hpv
+    have h4' : ¬ 4611686018427387934 ≤ b.val := by omega
+    refine Or.inl ⟨⟨h1, hd, by rw [if_neg h0']; omega⟩, p, ?_, ?_⟩
+    · simp [h0, h1', h2, ew, em, h3, eg, ed, ed2, eb, h4', eq, ep]
+    · rw [hpv, hq, hbv]; simp [mmbNode, h0']
+  · have h4' : 4611686018427387934 ≤ b.val := by omega
+    refine Or.inr ⟨fun d => ?_, by simp [h0, h1', h2, ew, em, h3, eg, ed, ed2, eb, h4']⟩
+    have := d.2.2; rw [if_neg h0'] at this; omega
+
 theorem birth_two {h n : Nat} (b : Birth h n) : 1 ≤ n := by
   obtain ⟨_, k, hk⟩ := b
   have := pow_pos2 (h - 1); omega
@@ -261,7 +330,8 @@ theorem birthed (n : U64) (hn : n.val ≤ 2 ^ 62 + 32) (leaf : Bool) :
 theorem children_spec (p : U64) (h : U32) (n : Nat) (b : Birth h.val n) (hh : h.val ≤ 62)
     (hp : p.val = mmb n + 1) (hmax : p.val ≤ 2 ^ 63) :
     ∃ l r, merkle.mmb.iterator.children (p, ()) h = ok (at_ l, at_ r) ∧
-      (h.val ≠ 1 → l.val = mmb (n - 3 * 2 ^ (h.val - 2)) + 1 ∧ r.val = mmb (n - 2 ^ (h.val - 2)) + 1) := by
+      (h.val ≠ 1 → l.val = mmb (n - 3 * 2 ^ (h.val - 2)) + 1 ∧ r.val = mmb (n - 2 ^ (h.val - 2)) + 1) ∧
+      (h.val = 1 → l.val = mmb (n - 1) ∧ r.val = mmb n) := by
   have h1 : 1 ≤ h.val := b.1
   have hn1 := birth_two b
   have hn := leaf_bound (n := n) (by omega)
@@ -290,9 +360,10 @@ theorem children_spec (p : U64) (h : U32) (n : Nat) (b : Birth h.val n) (hh : h.
   by_cases h2 : h = 1#u32
   · obtain ⟨l, el, hl⟩ := sub m 1#u64 (by show 1 ≤ m.val; omega)
     simp at hl
-    obtain ⟨pl, epl, _⟩ := birthed l (by omega) true
-    obtain ⟨pr, epr, _⟩ := birthed m (by omega) true
-    refine ⟨pl, pr, ?_, by intro hc; exact absurd (by rw [h2]; simp) hc⟩
+    obtain ⟨pl, epl, hpl⟩ := birthed l (by omega) true
+    obtain ⟨pr, epr, hpr⟩ := birthed m (by omega) true
+    refine ⟨pl, pr, ?_, by intro hc; exact absurd (by rw [h2]; simp) hc,
+      fun _ => ⟨by rw [hpl, hl, hm]; simp, by rw [hpr, hm]; simp⟩⟩
     subst h2
     have ec : merkle.mmb.iterator.child_leaves (loc m) 1#u32 = ok (loc l, loc m) := by
       unfold merkle.mmb.iterator.child_leaves; simp [el]
@@ -313,7 +384,7 @@ theorem children_spec (p : U64) (h : U32) (n : Nat) (b : Birth h.val n) (hh : h.
     have ec : merkle.mmb.iterator.child_leaves (loc m) h = ok (loc l, loc r) := by
       unfold merkle.mmb.iterator.child_leaves; simp [h2, eg, eb, et, el, er]
     have g1' : 0 < h.val := h1
-    refine ⟨pl, pr, ?_, fun _ => ⟨?_, ?_⟩⟩
+    refine ⟨pl, pr, ?_, fun _ => ⟨?_, ?_⟩, fun hc => absurd hc h2'⟩
     · simp [massert, g1, g1', em, core.option.Option.expect, Result.ofOption, h2, ec, epl, epr]
     · rw [hpl, show l.val = n - 3 * 2 ^ (h.val - 2) by omega]; simp
     · rw [hpr, show r.val = n - 2 ^ (h.val - 2) by omega]; simp
@@ -322,8 +393,15 @@ theorem children_spec (p : U64) (h : U32) (n : Nat) (b : Birth h.val n) (hh : h.
 the leaves of the digits of `n + 1` from bit `r` on. -/
 def Walk (n : Nat) (s : merkle.mmb.iterator.PeakIterator) : Prop :=
   s.n.1.val = n ∧ s.remaining.val ≤ 62 ∧
-  (0 < s.remaining.val → s.current_i.val = s.remaining.val - 1 ∧ 2 ^ s.remaining.val ≤ n + 1 ∧
-    s.start_leaf_cursor.1.val = 2 ^ s.remaining.val * ((n + 1) / 2 ^ s.remaining.val - 1))
+  (0 < s.remaining.val → s.current_i.val = s.remaining.val - 1) ∧ 2 ^ s.remaining.val ≤ n + 1 ∧
+    s.start_leaf_cursor.1.val = 2 ^ s.remaining.val * ((n + 1) / 2 ^ s.remaining.val - 1)
+
+/-- A step of the iterator yields the node of the leaves that follow those passed. -/
+def Next (n : Nat) (s s' : merkle.mmb.iterator.PeakIterator)
+    (a : merkle.position.Position merkle.mmb.Family × U32) : Prop :=
+  Dom s.start_leaf_cursor.1.val a.2.val ∧ a.1.1.val = mmbNode s.start_leaf_cursor.1.val a.2.val ∧
+    s.remaining.val = s'.remaining.val + 1 ∧ s.start_leaf_cursor.1.val + 2 ^ a.2.val ≤ n + 1 ∧
+    s'.start_leaf_cursor.1.val = s.start_leaf_cursor.1.val + 2 ^ a.2.val
 
 def Yields (a : merkle.position.Position merkle.mmb.Family × U32) : Prop :=
   a.2.val = 0 ∨ splits a.1 a.2 = ok true
@@ -342,16 +420,17 @@ theorem cursor_step (N i : Nat) (hq : 2 ^ (i + 1) ≤ N) :
   · rw [hb, show N / 2 ^ i - 1 = 2 * q + 2 by omega, pow_succ2]; simp only [Nat.add_sub_cancel]; ring
 
 theorem next_spec (n : Nat) (hn : n ≤ 2 ^ 62 + 30) (s) (hs : Walk n s) :
-    ∃ o s', next s = ok (o, s') ∧ Walk n s' ∧ ∀ a, o = some a → Yields a := by
+    ∃ o s', next s = ok (o, s') ∧ Walk n s' ∧ (∀ a, o = some a → Yields a) ∧
+      (o = none → s.start_leaf_cursor.1.val = n) ∧ ∀ a, o = some a → Next n s s' a := by
   obtain ⟨⟨nv, _⟩, cur, rem, ⟨c, _⟩⟩ := s
-  obtain ⟨h1, h2, h3⟩ := hs
-  simp only at h1 h2 h3
+  obtain ⟨h1, h2, h3, h5, h6⟩ := hs
+  simp only at h1 h2 h3 h5 h6
   unfold merkle.mmb.iterator.PeakIterator.Insts.CoreIterTraitsIteratorIteratorPairPositionFamilyU32.next
   by_cases h0 : rem = 0#u32
-  · refine ⟨none, ⟨loc nv, cur, rem, loc c⟩, by simp [h0], ⟨h1, h2, ?_⟩, by simp⟩
-    intro h; subst h0; simp at h
+  · refine ⟨none, ⟨loc nv, cur, rem, loc c⟩, by simp [h0], ⟨h1, h2, h3, h5, h6⟩, by simp, fun _ => ?_, by simp⟩
+    subst h0; simp at h6; exact h6
   have h0' := ne_zero32 h0
-  obtain ⟨h4, h5, h6⟩ := h3 (by omega)
+  have h4 := h3 (by omega)
   obtain ⟨i, hi⟩ : ∃ i, rem.val = i + 1 := ⟨rem.val - 1, by omega⟩
   rw [hi] at h5 h6
   have hcur : cur.val = i := by omega
@@ -393,12 +472,15 @@ theorem next_spec (n : Nat) (hn : n ≤ 2 ^ 62 + 30) (s) (hs : Walk n s) :
   have hbirth : ∃ (birth : U64) (p : U64),
       merkle.mmb.iterator.peak_birth_leaf (loc last) (UScalar.cast .U32 H) = ok (loc birth) ∧
       merkle.mmb.iterator.birthed_node_pos (loc birth) (decide (H = 0#u64)) = ok (at_ p) ∧
-      (H.val ≠ 0 → Birth H.val birth.val ∧ birth.val + 1 ≤ n ∧ p.val = mmb birth.val + 1) := by
+      (H.val ≠ 0 → Birth H.val birth.val ∧ birth.val + 1 ≤ n ∧ p.val = mmb birth.val + 1) ∧
+      (H.val = 0 → p.val = mmb c.val) ∧ (H.val ≠ 0 → birth.val = birthOf c.val H.val) := by
     by_cases hz : H = 0#u64
     · have hz' : (UScalar.cast .U32 H) = 0#u32 := by
         apply UScalar.eq_of_val_eq; rw [hH32, hz]; rfl
-      obtain ⟨p, ep, _⟩ := birthed last (by omega) true
-      refine ⟨last, p, ?_, by simpa [hz] using ep, fun h => absurd (by rw [hz]; rfl) h⟩
+      obtain ⟨p, ep, hp⟩ := birthed last (by omega) true
+      have hL1 : L.val = 1 := by rw [hL, hz]; rfl
+      refine ⟨last, p, ?_, by simpa [hz] using ep, fun h => absurd (by rw [hz]; rfl) h,
+        fun _ => by rw [hp, show last.val = c.val by omega]; simp, fun h => absurd (by rw [hz]; rfl) h⟩
       unfold merkle.mmb.iterator.peak_birth_leaf
       show (if (UScalar.cast .U32 H) = 0#u32 then ok (loc last) else _) = _
       rw [if_pos hz']
@@ -418,20 +500,21 @@ theorem next_spec (n : Nat) (hn : n ≤ 2 ^ 62 + 30) (s) (hs : Walk n s) :
       obtain ⟨birth, eb, hbv⟩ := sub u 1#u64 (by show 1 ≤ u.val; omega)
       simp at hbv
       obtain ⟨p, ep, hp⟩ := birthed birth (by omega) false
-      refine ⟨birth, p, ?_, by simpa [hz] using ep, fun _ => ⟨⟨by omega, ?_⟩, by omega, by simpa using hp⟩⟩
+      refine ⟨birth, p, ?_, by simpa [hz] using ep, fun _ => ⟨⟨by omega, ?_⟩, by omega, by simpa using hp⟩,
+        fun h => absurd h hz1, fun _ => by unfold birthOf; omega⟩
       · unfold merkle.mmb.iterator.peak_birth_leaf; simp [hz', eg, et, eu, eb]
       · refine ⟨2 ^ (i + 1 - H.val) * ((n + 1) / 2 ^ (i + 1) - 1), ?_⟩
         rw [← Nat.mul_assoc, ← pow_add, show H.val + (i + 1 - H.val) = i + 1 by omega, ← h6]
         omega
-  obtain ⟨birth, p, ebl, ebp, hbp⟩ := hbirth
+  obtain ⟨birth, p, ebl, ebp, hbp, hp0, hbv⟩ := hbirth
   refine ⟨some (at_ p, UScalar.cast .U32 H),
-    ⟨loc nv, core.num.U32.wrapping_sub cur 1#u32, rem', loc c'⟩, ?_, ⟨h1, by simp only; omega, ?_⟩, ?_⟩
+    ⟨loc nv, core.num.U32.wrapping_sub cur 1#u32, rem', loc c'⟩, ?_, ⟨h1, by simp only; omega, ?_⟩, ?_,
+    by simp, ?_⟩
   · simp [h0, lift, eN, ed, eH, eL, ec, el, er, ebl, ebp]
   · simp only
-    intro hr
     have hri : rem'.val = i := by omega
     rw [hri]
-    refine ⟨?_, by omega, by omega⟩
+    refine ⟨fun hr => ?_, by omega, by omega⟩
     rw [wrapping_pred cur (by omega)]; omega
   · intro a ha
     obtain rfl := Option.some.inj ha
@@ -444,9 +527,23 @@ theorem next_spec (n : Nat) (hn : n ≤ 2 ^ 62 + 30) (s) (hs : Walk n s) :
       have h8 := mmb_lt_succ birth.val
       have h9 := size_max hn
       omega
+  · intro a ha
+    obtain rfl := Option.some.inj ha
+    have hdvd : 2 ^ H.val ∣ c.val := by
+      rw [h6]; exact (Nat.pow_dvd_pow 2 hHi).trans (Dvd.intro _ rfl)
+    simp only [Next, hH32]
+    have hkey : Dom c.val H.val ∧ p.val = mmbNode c.val H.val := by
+      by_cases hz : H.val = 0
+      · have hp0 := hp0 hz
+        exact ⟨⟨by omega, hdvd, by rw [if_pos hz]; omega⟩, by rw [hp0]; simp [mmbNode, hz]⟩
+      · obtain ⟨b1, b2, b3⟩ := hbp hz
+        have hbv := hbv hz
+        exact ⟨⟨by omega, hdvd, by rw [if_neg hz]; omega⟩, by rw [b3, hbv]; simp [mmbNode, hz]⟩
+    exact ⟨hkey.1, hkey.2, by omega, by omega, by omega⟩
 
 theorem peaks_spec (p : U64) (n : Nat) (hn : n ≤ 2 ^ 62 + 30) (hp : p.val = mmb n) :
-    ∃ s, merkle.mmb.formal.environment.harness.peaks (at_ p) = ok s ∧ Walk n s := by
+    ∃ s, merkle.mmb.formal.environment.harness.peaks (at_ p) = ok s ∧ Walk n s ∧
+      s.start_leaf_cursor.1.val = 0 := by
   have hmax := size_max hn
   obtain ⟨m, em, hm⟩ := p2l_some n p hp (by omega)
   have hN : merkle.mmb.Family.Insts.Commonware_storageMerkleFamilyPeakIteratorPIntoIterU32.MAX_NODES
@@ -462,7 +559,7 @@ theorem peaks_spec (p : U64) (n : Nat) (hn : n ≤ 2 ^ 62 + 30) (hp : p.val = mm
   rw [key]
   unfold merkle.mmb.iterator.PeakIterator.of_leaves_for_formal
   by_cases h0 : m = 0#u64
-  · refine ⟨⟨loc 0#u64, 0#u32, 0#u32, loc 0#u64⟩, ?_, by rw [← hm, h0], by simp, by simp⟩
+  · refine ⟨⟨loc 0#u64, 0#u32, 0#u32, loc 0#u64⟩, ?_, ⟨by rw [← hm, h0], by simp, by simp, by simp, by rw [← hm, h0]; simp⟩, by simp⟩
     simp [h0, merkle.mmb.iterator.PeakIterator.Insts.CoreDefaultDefault.default]
     rfl
   · have h0' : 0 < m.val := by
@@ -479,8 +576,8 @@ theorem peaks_spec (p : U64) (n : Nat) (hn : n ≤ 2 ^ 62 + 30) (hp : p.val = mm
     have h4 : (n + 1).log2 < 63 := (Nat.log2_lt (by omega)).mpr (by omega)
     obtain ⟨d, ed, hd⟩ := sub c 1#u32 (by show 1 ≤ c.val; omega)
     simp at hd
-    refine ⟨⟨loc m, d, c, loc 0#u64⟩, by simp [h0, eN, ec, ed], hm, by simp only; omega, fun _ => ?_⟩
-    refine ⟨hd, by simp only; rw [hc]; exact h1, ?_⟩
+    refine ⟨⟨loc m, d, c, loc 0#u64⟩, by simp [h0, eN, ec, ed], ⟨hm, by simp only; omega, fun _ => hd,
+      by simp only; rw [hc]; exact h1, ?_⟩, by simp⟩
     have : (n + 1) / 2 ^ (n + 1).log2 = 1 := by
       rw [pow_succ2] at h2
       apply Nat.div_eq_of_lt_le <;> omega
@@ -502,10 +599,11 @@ theorem mmb_peaks_split (input) : merkle.mmb.formal.claims.peaks_split input = o
     rw [if_pos h]
   · have hn : leaves.val ≤ 2 ^ 62 + 30 := by scalar_tac
     obtain ⟨p, ep, hp⟩ := Mmb.l2p_eq leaves (by omega)
-    obtain ⟨s, es, hs⟩ := Mmb.peaks_spec p leaves.val hn hp
+    obtain ⟨s, es, hs, -⟩ := Mmb.peaks_spec p leaves.val hn hp
     obtain ⟨o, eo, ho⟩ := nth_spec
       merkle.mmb.iterator.PeakIterator.Insts.CoreIterTraitsIteratorIteratorPairPositionFamilyU32
-      (Mmb.Walk leaves.val) Mmb.Yields (Mmb.next_spec leaves.val hn) index.val s index rfl hs
+      (Mmb.Walk leaves.val) Mmb.Yields (fun s hs => by
+        obtain ⟨o, s', h1, h2, h3, -⟩ := Mmb.next_spec leaves.val hn s hs; exact ⟨o, s', h1, h2, h3⟩) index.val s index rfl hs
     rw [hM]
     show (if leaves > 4611686018427387934#u64 then ok true else _) = ok true
     rw [if_neg h]
@@ -529,7 +627,7 @@ theorem mmb_children_split (input) : merkle.mmb.formal.claims.children_split inp
   · simp [h0, hs]
   · obtain ⟨n, b, h1, h2, h3⟩ := Mmb.birth_of_splits p h hs
     have hs' := Mmb.splits_of_birth p h n b h1 h2 h3
-    obtain ⟨l, r, ec, hc⟩ := Mmb.children_spec p h n b h1 h2 h3
+    obtain ⟨l, r, ec, hc, -⟩ := Mmb.children_spec p h n b h1 h2 h3
     have ec' : merkle.mmb.Family.Insts.Commonware_storageMerkleFamilyPeakIteratorPIntoIterU32.children
         (Mmb.at_ p) h = ok (Mmb.at_ l, Mmb.at_ r) := by
       unfold merkle.mmb.Family.Insts.Commonware_storageMerkleFamilyPeakIteratorPIntoIterU32.children
@@ -547,5 +645,128 @@ theorem mmb_children_split (input) : merkle.mmb.formal.claims.children_split inp
       have s1 := Mmb.splits_of_birth l i _ (by rw [hi']; exact b2) (by omega) hl (by omega)
       have s2 := Mmb.splits_of_birth r i _ (by rw [hi']; exact b3) (by omega) hr (by omega)
       simp [h0, hs', ec', h4, ei, s1, s2]
+
+theorem mmb_peaks_tile (input) : merkle.mmb.formal.claims.peaks_tile input = ok true := by
+  obtain ⟨leaves⟩ := input
+  unfold merkle.mmb.formal.claims.peaks_tile
+  rw [Mmb.max_leaves]
+  by_cases h : leaves > 4611686018427387934#u64
+  · show (if leaves > 4611686018427387934#u64 then ok true else _) = ok true
+    rw [if_pos h]
+  show (if leaves > 4611686018427387934#u64 then ok true else _) = ok true
+  rw [if_neg h]
+  have hn : leaves.val ≤ 2 ^ 62 + 30 := by scalar_tac
+  obtain ⟨p, ep, hp⟩ := Mmb.l2p_eq leaves (by omega)
+  obtain ⟨s, es, hs, hs0⟩ := Mmb.peaks_spec p leaves.val hn hp
+  simp only [ep, es, Std.bind_ok, bind_tc_ok]
+  unfold merkle.formal.environment.model.family.tiles
+  refine tiles_spec _ _ () leaves (fun c s start => Mmb.Walk leaves.val s ∧ c = s.remaining.val ∧
+    start.val = s.start_leaf_cursor.1.val) ?_ s.remaining.val s 0#u64 _
+    (by have := hs.2.1; simp [merkle.MAX_PINNED_NODES]; omega) ⟨hs, rfl, by rw [hs0]; rfl⟩
+  rintro c s start ⟨hs, rfl, hstart⟩
+  obtain ⟨o, s', e, hs', -, h0, h1⟩ := Mmb.next_spec leaves.val hn s hs
+  refine ⟨o, s', e, fun h => UScalar.eq_of_val_eq (hstart.trans (h0 h)), ?_⟩
+  rintro ⟨⟨q, ⟨⟩⟩, height⟩ ha
+  obtain ⟨a1, a2, a3, a4, a5⟩ := h1 _ ha
+  rw [← hstart] at a1 a2 a4 a5
+  simp only at a1 a2 a4 a5
+  rcases Mmb.node_eq start height with ⟨-, v, ev, hv⟩ | ⟨hd, -⟩
+  swap
+  · exact absurd a1 hd
+  have hvq : v = q := UScalar.eq_of_val_eq (by omega)
+  have hh := a1.1
+  have hw : 2 ^ height.val ≤ 2 ^ 62 := pow_le hh
+  obtain ⟨w, ew, hwv⟩ := shl 1#u64 height (by omega) (by simp; omega)
+  simp at hwv
+  obtain ⟨x, ex, hx⟩ := checked_add_pow start.val height.val start w rfl hwv (by omega)
+  refine ⟨_, x, a3, ?_, hs', rfl, by rw [hx, a5]⟩
+  have hb : ¬ height ≥ core.num.U64.BITS := by
+    simp [core.num.U64.BITS]; omega
+  simp only [merkle.mmb.formal.claims.peaks_tile.closure.Insts.CoreOpsFunctionFnPairU64PairPositionFamilyU32OptionU64.call]
+  show (if height ≥ core.num.U64.BITS then ok none else _) = _
+  rw [if_neg hb]
+  simp [ev, hvq, ew, ex]
+
+theorem mmb_children_halve (input) : merkle.mmb.formal.claims.children_halve input = ok true := by
+  obtain ⟨start, height⟩ := input
+  unfold merkle.mmb.formal.claims.children_halve
+  by_cases h0 : height = 0#u32
+  · simp [h0]
+  have h0' := ne_zero32 h0
+  rcases Mmb.node_eq start height with ⟨hd, p, ep, hp⟩ | ⟨-, en⟩
+  swap
+  · simp [h0, en]
+  obtain ⟨a1, a2, a3⟩ := hd
+  rw [if_neg h0'] at a3
+  have hbirth := birth_birthOf (show 1 ≤ height.val by omega) a2
+  simp only [mmbNode, h0', ite_false] at hp
+  have hmax : p.val ≤ 2 ^ 63 := by
+    have := mmb_strictMono.monotone (show birthOf start.val height.val + 1 ≤ 2 ^ 62 + 30 by omega)
+    have := mmb_lt_succ (birthOf start.val height.val)
+    have := Mmb.size_max (n := 2 ^ 62 + 30) (le_refl _)
+    omega
+  obtain ⟨l, r, ec, hc, hc1⟩ := Mmb.children_spec p height _ hbirth a1 hp hmax
+  have ec' : merkle.mmb.Family.Insts.Commonware_storageMerkleFamilyPeakIteratorPIntoIterU32.children
+      (Mmb.at_ p) height = ok (Mmb.at_ l, Mmb.at_ r) := by
+    unfold merkle.mmb.Family.Insts.Commonware_storageMerkleFamilyPeakIteratorPIntoIterU32.children
+    exact ec
+  obtain ⟨g, hg⟩ : ∃ g, height.val = g + 1 := ⟨height.val - 1, by omega⟩
+  rw [hg] at a1 a2 a3 hc hc1
+  have e1 := pow_succ2 g
+  have e3 := pow_pos2 g
+  have hgp : 2 ^ g ≤ 2 ^ 61 := pow_le (by omega)
+  obtain ⟨i, ei, hi⟩ := sub height 1#u32 (by simp; omega)
+  simp at hi
+  have hi' : i.val = g := by omega
+  obtain ⟨w, ew, hw⟩ := shl 1#u64 i (by omega) (by rw [hi']; simp; omega)
+  rw [hi'] at hw; simp at hw
+  simp only [birthOf, Nat.add_sub_cancel] at a3 hc hc1
+  obtain ⟨x, ex, hx⟩ := add start w (by rw [max64]; omega)
+  have a2' : 2 ^ g ∣ start.val := (Nat.pow_dvd_pow 2 (by omega)).trans a2
+  have a2x : 2 ^ g ∣ x.val := by rw [hx, hw]; exact Nat.dvd_add a2' (dvd_refl _)
+  have key : Mmb.Dom start.val g ∧ Mmb.Dom x.val g ∧ mmbNode start.val g = l.val ∧
+      mmbNode x.val g = r.val := by
+    rcases Nat.eq_zero_or_pos g with h | h
+    · subst h
+      obtain ⟨hl, hr⟩ := hc1 rfl
+      simp only [pow_zero] at *
+      refine ⟨⟨by omega, by simp, by simp; omega⟩, ⟨by omega, by simp, by simp; omega⟩, ?_, ?_⟩
+      · rw [hl]; simp only [mmbNode, ite_true]; congr 1
+      · rw [hr]; simp only [mmbNode, ite_true]; congr 1; omega
+    · obtain ⟨f, rfl⟩ : ∃ f, g = f + 1 := ⟨g - 1, by omega⟩
+      obtain ⟨hl, hr⟩ := hc (by omega)
+      have e4 := pow_succ2 f
+      have e5 := pow_pos2 f
+      simp only [show f + 1 + 1 - 2 = f by omega] at hl hr
+      refine ⟨⟨by omega, a2', ?_⟩, ⟨by omega, a2x, ?_⟩, ?_, ?_⟩
+      · rw [if_neg (by omega)]; simp only [birthOf, Nat.add_sub_cancel]; omega
+      · rw [if_neg (by omega)]; simp only [birthOf, Nat.add_sub_cancel]; omega
+      · rw [hl]; simp only [mmbNode, birthOf, Nat.add_sub_cancel, show ¬ f + 1 = 0 by omega, ite_false]
+        congr 2; omega
+      · rw [hr]; simp only [mmbNode, birthOf, Nat.add_sub_cancel, show ¬ f + 1 = 0 by omega, ite_false]
+        congr 2; omega
+  obtain ⟨d1, d2, k1, k2⟩ := key
+  rw [← hi'] at d1 d2 k1 k2
+  rcases Mmb.node_eq start i with ⟨-, u, eu, hu⟩ | ⟨hd, -⟩
+  swap
+  · exact absurd d1 hd
+  rcases Mmb.node_eq x i with ⟨-, v, ev, hv⟩ | ⟨hd, -⟩
+  swap
+  · exact absurd d2 hd
+  have hul : u = l := UScalar.eq_of_val_eq (by omega)
+  have hvr : v = r := UScalar.eq_of_val_eq (by omega)
+  simp [h0, ep, ec', ei, ew, ex, eu, ev, hul, hvr]
+
+theorem mmb_nodes_differ (input) : merkle.mmb.formal.claims.nodes_differ input = ok true := by
+  obtain ⟨a, ha, b, hb⟩ := input
+  unfold merkle.mmb.formal.claims.nodes_differ
+  rcases Mmb.node_eq a ha with ⟨⟨-, a2, -⟩, p, ep, hp⟩ | ⟨-, ep⟩ <;>
+    rcases Mmb.node_eq b hb with ⟨⟨-, b2, -⟩, q, eq, hq⟩ | ⟨-, eq⟩
+  · by_cases h : p = q
+    · obtain ⟨h1, h2⟩ := mmbNode_inj a2 b2 (by rw [← hp, ← hq, h])
+      simp [ep, eq, h, UScalar.eq_of_val_eq h1, UScalar.eq_of_val_eq h2]
+    · have h' : ¬ p.val = q.val := fun e => h (UScalar.eq_of_val_eq e)
+      simp [ep, eq, h, h']
+  all_goals simp [ep, eq]
 
 end families

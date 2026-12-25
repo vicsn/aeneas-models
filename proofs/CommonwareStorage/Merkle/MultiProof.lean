@@ -209,6 +209,38 @@ theorem multi_inputs.some {DI : commonware_cryptography.Digest D}
   simp only [hsel_eq, Std.bind_ok, Std.WP.spec_ok]
   exact ⟨_, _, _, rfl, hlv1, hsv, hq⟩
 
+/-- `multi_inputs` gives nothing if `multi_proof_positions` rejects the locations or gives another number
+of positions than the proof has digests. -/
+theorem multi_inputs.none {DI : commonware_cryptography.Digest D}
+    {AE : core.convert.AsRef E (Slice Std.U8)}
+    (proof : merkle.proof.Proof F D) (els : Slice (merkle.location.Location F × E))
+    (S : Slice (merkle.location.Location F)) (hS : S.val = els.val.map Prod.fst)
+    (r : core.result.Result (alloc.vec.Vec (merkle.position.Position F)) (merkle.Error F))
+    (hr : merkle.proof.multi_proof_positions AI.FamilyInst proof.leaves S = ok r)
+    (hlen : ∀ ps, r = .Ok ps → ps.length ≠ proof.digests.length) :
+    merkle.formal.environment.proof.multi_inputs AI.FamilyInst DI AE proof els ⦃ o => o = none ⦄ := by
+  unfold merkle.formal.environment.proof.multi_inputs
+  step as ⟨i, hi, hi0⟩
+  step as ⟨m, hm⟩
+  step as ⟨locations, hlen', hlocs⟩
+  have hlv : locations.val = els.val.map Prod.fst := by
+    rw [hlocs Prod.fst (by
+      intro ⟨a, e⟩ _
+      simp [merkle.formal.environment.proof.multi_inputs.closure.Insts.CoreOpsFunctionFnMutTupleShared0PairLocationELocation.call_mut]),
+      hm, hi, hi0, List.drop_zero]
+  have hd : alloc.vec.Vec.deref locations = S := Slice.ext _ _ (by rw [deref_val, hlv, hS])
+  simp only [hd, hr, Std.bind_ok]
+  cases r with
+  | Err e => simp
+  | Ok ps =>
+    have hne : (alloc.vec.Vec.len ps != alloc.vec.Vec.len proof.digests) = true := by
+      simp only [bne_iff_ne]
+      intro h
+      have := congrArg UScalar.val h
+      simp only [alloc.vec.Vec.len_val] at this
+      exact hlen ps rfl this
+    simp [hne]
+
 /-- On nonempty elements, `verify_multi_inclusion` under `Standard<H>` accepts when `multi_inputs`
 returns inputs on which `multi_root` over `FamilyNodes` returns a root that `eq` matches with
 `root`, if `==` and `!=` say that each of the proof's digests equals itself (`hrefl`) and the proof

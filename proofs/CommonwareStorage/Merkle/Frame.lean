@@ -503,11 +503,6 @@ theorem array_index_rti {T : Type _} {N : Usize} (a : Std.Array T N)
   rcases op with v | ⟨_ | m, f⟩ <;> simp only [] <;> step* <;>
     simp_all [FixedSizes, core.num.Usize.MAX] <;> scalar_tac
 
-@[step] theorem is_commit.spec (op : Op) :
-    is_commit op ⦃ r => (r = true ↔ ∃ m f, op = .Commit m f) ⦄ := by
-  unfold is_commit
-  rcases op with v | ⟨m, f⟩ <;> simp
-
 @[step] theorem bytes_mut_with_capacity.spec (c : Std.Usize) :
     bytes.bytes_mut.BytesMut.with_capacity c ⦃ b => b.data.val = [] ⦄ := by
   unfold bytes.bytes_mut.BytesMut.with_capacity

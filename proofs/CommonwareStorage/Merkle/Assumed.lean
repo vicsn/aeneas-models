@@ -6,8 +6,9 @@ public import CommonwareStorage.Gen.Funs
 
 `claim%` grants for a family only the assumptions of `AssumedFamily`
 (`storage/src/merkle/formal/environment/model/family.rs`): its constants, that a valid leaf count has a
-size whose peaks are nodes (`peaks_split`), and that the children of a node are nodes
-(`children_split`). Here a node is a position and a height that `splits` accepts, or a leaf
+size whose peaks are nodes (`peaks_split`) that tile the leaves (`peaks_tile`), that the children of a
+node are nodes (`children_split`) that halve its leaves (`children_halve`), and that no two nodes share a
+position (`nodes_differ`). Here a node is a position and a height that `splits` accepts, or a leaf
 (`IsNode`), and `Iter n it` says that the next `n` items of the iterator `it` of peaks are nodes. The
 proofs about production's verifiers carry `IsNode` down from the peaks, since outside its domain a
 family may panic. Checked; nothing here is trusted. -/
@@ -42,6 +43,12 @@ structure Assumed (AI : AF F PT NT PHT) : Prop where
   children_split : ∀ position height,
     merkle.formal.environment.model.family.AssumedFamily.children_split.default AI position height =
       ok true
+  peaks_tile : ∀ leaves,
+    merkle.formal.environment.model.family.AssumedFamily.peaks_tile.default AI leaves = ok true
+  children_halve : ∀ start height,
+    merkle.formal.environment.model.family.AssumedFamily.children_halve.default AI start height = ok true
+  nodes_differ : ∀ a ha b hb,
+    merkle.formal.environment.model.family.AssumedFamily.nodes_differ.default AI a ha b hb = ok true
 
 /-- The node at `p` of height `h` is a leaf, or `splits` accepts it. -/
 def IsNode (AI : AF F PT NT PHT) (p : merkle.position.Position F) (h : Nat) : Prop :=
@@ -176,6 +183,130 @@ theorem Assumed.splits_returns (asm : Assumed AI) (p : merkle.position.Position 
   simp only [h0, ite_false] at e
   obtain ⟨b, hb, -⟩ := bind_ok_inv e
   exact ⟨b, hb⟩
+
+
+/-! ## The leaves of the nodes -/
+
+theorem one_shl (h : Std.U32) (hh : h.val < 64) :
+    ∃ w : Std.U64, (1#u64 <<< h : Result Std.U64) = ok w ∧ w.val = 2 ^ h.val := by
+  obtain ⟨w, ew, hw, -⟩ := spec_exists (Std.U64.ShiftLeft_spec 1#u64 h hh)
+  refine ⟨w, ew, ?_⟩
+  have : 2 ^ h.val < 2 ^ 64 := Nat.pow_lt_pow_right (by norm_num) hh
+  rw [hw, Nat.shiftLeft_eq]
+  exact (Nat.mod_eq_of_lt (by simpa [U64.size, U64.numBits] using this)).trans (by simp)
+
+/-- The node at `p` has `2 ^ h` leaves, the first at location `s`. -/
+def At (AI : AF F PT NT PHT) (s h : Nat) (p : Std.U64) : Prop :=
+  ∃ (start : Std.U64) (height : Std.U32) (q : merkle.position.Position F), start.val = s ∧
+    height.val = h ∧ q.1 = p ∧ AI.node (start, ()) height = ok (some q)
+
+/-- Two nodes at one position have the same leaves. -/
+theorem Assumed.at_inj (asm : Assumed AI) {s h t g : Nat} {p : Std.U64} (a : At AI s h p)
+    (b : At AI t g p) : s = t ∧ h = g := by
+  obtain ⟨s, h, q, rfl, rfl, hq, ea⟩ := a
+  obtain ⟨t, g, q', rfl, rfl, hq', eb⟩ := b
+  have e := asm.nodes_differ (s, ()) h (t, ()) g
+  unfold merkle.formal.environment.model.family.AssumedFamily.nodes_differ.default at e
+  have d : ∀ x, merkle.location.Location.Insts.CoreOpsDerefDerefU64.deref AI.FamilyInst x = ok x.1 :=
+    fun _ => rfl
+  have d' : ∀ x, merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref AI.FamilyInst x = ok x.1 :=
+    fun _ => rfl
+  simp only [ea, eb, Std.bind_ok, d, d', hq, hq', bne_self_eq_false, Bool.false_eq_true, ite_false] at e
+  by_cases h1 : s = t
+  · rw [if_pos h1] at e
+    have h2 : h = g := by simpa using e
+    exact ⟨by rw [h1], by rw [h2]⟩
+  · rw [if_neg h1] at e; simp at e
+
+/-- The children of a node are the nodes of the halves of its leaves. -/
+theorem Assumed.at_children (asm : Assumed AI) {s n : Nat} {p : Std.U64} (hn : n + 1 < 64)
+    (a : At AI s (n + 1) p) : ∃ (h : Std.U32) (l r : merkle.position.Position F), h.val = n + 1 ∧
+      AI.FamilyInst.children (p, ()) h = ok (l, r) ∧ At AI s n l.1 ∧ At AI (s + 2 ^ n) n r.1 := by
+  obtain ⟨s, h, ⟨q, ⟨⟩⟩, rfl, hh, rfl, ea⟩ := a
+  have e := asm.children_halve (s, ()) h
+  unfold merkle.formal.environment.model.family.AssumedFamily.children_halve.default at e
+  have d : ∀ x, merkle.location.Location.Insts.CoreOpsDerefDerefU64.deref AI.FamilyInst x = ok x.1 :=
+    fun _ => rfl
+  have d' : ∀ x, merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref AI.FamilyInst x = ok x.1 :=
+    fun _ => rfl
+  have h0 : ¬ h = 0#u32 := by scalar_tac
+  simp only [h0, ite_false, ea, Std.bind_ok, d, d'] at e
+  obtain ⟨⟨l, r⟩, hc, e⟩ := bind_ok_inv e
+  obtain ⟨i, ei, hi⟩ := spec_exists (Std.U32.sub_spec (x := h) (y := 1#u32) (by scalar_tac))
+  have hin : i.val = n := by scalar_tac
+  obtain ⟨w, ew, hw'⟩ := one_shl i (by omega)
+  rw [hin] at hw'
+  simp only [uncurry, ei, ew, Std.bind_ok] at e
+  obtain ⟨x, ex, e⟩ := bind_ok_inv e
+  have hx : x.val = s.val + 2 ^ n := by
+    have := Std.UScalar.add_equiv s w
+    rw [ex] at this
+    have := this.2.1
+    omega
+  simp only [merkle.location.Location.new, Std.bind_ok] at e
+  obtain ⟨o1, e1, e⟩ := bind_ok_inv e
+  obtain ⟨o2, e2, e⟩ := bind_ok_inv e
+  cases o1 with
+  | none => simp at e
+  | some u =>
+    cases o2 with
+    | none => simp at e
+    | some v =>
+      try simp only [Std.bind_ok] at e
+      by_cases h1 : u.1 = l.1
+      · rw [if_pos h1] at e
+        have h2 : v.1 = r.1 := of_decide_eq_true (by simpa using e)
+        exact ⟨h, l, r, hh, hc, ⟨s, i, u, rfl, hin, h1, e1⟩, ⟨x, i, v, hx, hin, h2, e2⟩⟩
+      · rw [if_neg h1] at e; simp at e
+
+/-- The iterator of the peaks of `leaves` leaves passes `tiles`. -/
+theorem Assumed.tiles (asm : Assumed AI) (l mx : merkle.location.Location F)
+    (hm : AI.FamilyInst.MAX_LEAVES = ok mx) (hl : l.1.val ≤ mx.1.val) {size : merkle.position.Position F}
+    {it : PT} (hs : AI.FamilyInst.location_to_position l = ok size) (hi : AI.FamilyInst.peaks size = ok it) :
+    merkle.formal.environment.model.family.tiles_loop
+      AI.FamilyInst.coreitertraitsiteratorIteratorSelf_peaks_tyPairPositionU32Inst
+      (merkle.formal.environment.model.family.AssumedFamily.peaks_tile.closure.Insts.CoreOpsFunctionFnPairU64PairPositionU32OptionU64
+        AI) it () l.1 0#u64 merkle.MAX_PINNED_NODES = ok true := by
+  have e := asm.peaks_tile l
+  unfold merkle.formal.environment.model.family.AssumedFamily.peaks_tile.default at e
+  have d : ∀ x, merkle.location.Location.Insts.CoreOpsDerefDerefU64.deref AI.FamilyInst x = ok x.1 :=
+    fun _ => rfl
+  have hn : ¬ l.1 > mx.1 := by scalar_tac
+  simp only [hm, d, Std.bind_ok, if_neg hn, hs, hi] at e
+  exact e
+
+/-- What `peaks_tile` checks of one peak. -/
+theorem tile_step {start next : Std.U64} {p : merkle.position.Position F} {h : Std.U32}
+    (e : (merkle.formal.environment.model.family.AssumedFamily.peaks_tile.closure.Insts.CoreOpsFunctionFnPairU64PairPositionU32OptionU64
+        AI).call () (start, (p, h)) = ok (some next)) :
+    h.val < 64 ∧ At AI start.val h.val p.1 ∧ next.val = start.val + 2 ^ h.val ∧
+      ∃ w, (1#u64 <<< h : Result Std.U64) = ok w ∧ U64.checked_add start w = some next := by
+  simp only [merkle.formal.environment.model.family.AssumedFamily.peaks_tile.closure.Insts.CoreOpsFunctionFnPairU64PairPositionU32OptionU64.call] at e
+  have d : ∀ x, merkle.position.Position.Insts.CoreOpsDerefDerefU64.deref AI.FamilyInst x = ok x.1 :=
+    fun _ => rfl
+  change (if h ≥ core.num.U64.BITS then ok none else _) = _ at e
+  by_cases hb : h ≥ core.num.U64.BITS
+  · rw [if_pos hb] at e; simp at e
+  rw [if_neg hb] at e
+  have hh : h.val < 64 := by simp [core.num.U64.BITS] at hb; omega
+  simp only [merkle.location.Location.new, Std.bind_ok] at e
+  obtain ⟨o, eo, e⟩ := bind_ok_inv e
+  cases o with
+  | none => simp at e
+  | some q =>
+    simp only [d, Std.bind_ok] at e
+    by_cases h1 : q.1 = p.1
+    · rw [if_pos h1] at e
+      obtain ⟨w, ew, e⟩ := bind_ok_inv e
+      obtain ⟨w', ew', hw'⟩ := one_shl h hh
+      obtain rfl : w = w' := by rw [ew] at ew'; simpa using ew'
+      have e : U64.checked_add start w = some next := by simpa using e
+      refine ⟨hh, ⟨start, h, q, rfl, rfl, h1, eo⟩, ?_, w, ew, e⟩
+      have := U64.checked_add_bv_spec start w
+      rw [e] at this
+      have := this.2.1
+      omega
+    · rw [if_neg h1] at e; simp at e
 
 
 /-! ## The nodes of the claims -/

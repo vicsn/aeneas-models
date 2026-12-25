@@ -129,6 +129,47 @@ theorem wrapping_pred (a : U32) (h : 1 ≤ a.val) :
   have h3 : (1#u32).val = 1 := rfl
   rw [h1, h3]; omega
 
+theorem checked_add_pow (a h : Nat) (s w : U64) (hs : s.val = a) (hw : w.val = 2 ^ h)
+    (hb : a + 2 ^ h < 2 ^ 64) : ∃ v : U64, U64.checked_add s w = some v ∧ v.val = a + 2 ^ h := by
+  have hm := core.num.checked_add_UScalar_bv_spec s w
+  unfold U64.checked_add
+  split at hm
+  · rename_i z hz; exact ⟨z, hz, by have := hm.2.1; omega⟩
+  · exfalso
+    have : s.val + w.val ≤ U64.max := by simp [U64.max, U64.numBits]; omega
+    simp at hm; omega
+
+/-- `tiles` accepts an iterator of which every step keeps an invariant of the peaks left, the iterator
+and the location reached, and which ends at the last leaf. -/
+theorem tiles_spec {I T A : Type} (it : core.iter.traits.iterator.Iterator I A)
+    (fn : core.ops.function.Fn T (U64 × A) (Option U64)) (f : T) (leaves : U64)
+    (Inv : Nat → I → U64 → Prop)
+    (step : ∀ c s start, Inv c s start → ∃ o s', it.next s = ok (o, s') ∧ (o = none → start = leaves) ∧
+      ∀ a, o = some a → ∃ c' next, c = c' + 1 ∧ fn.call f (start, a) = ok (some next) ∧ Inv c' s' next)
+    (c : Nat) : ∀ (s : I) (start : U64) (room : Usize), c ≤ room.val → Inv c s start →
+      merkle.formal.environment.model.family.tiles_loop it fn s f leaves start room = ok true := by
+  induction c with
+  | zero =>
+    intro s start room _ hs
+    obtain ⟨o, s', e, h0, h1⟩ := step 0 s start hs
+    unfold merkle.formal.environment.model.family.tiles_loop
+    cases o with
+    | none => simp [e, h0 rfl]
+    | some a => obtain ⟨c', _, hc, _⟩ := h1 a rfl; omega
+  | succ c ih =>
+    intro s start room hr hs
+    obtain ⟨o, s', e, h0, h1⟩ := step (c + 1) s start hs
+    unfold merkle.formal.environment.model.family.tiles_loop
+    cases o with
+    | none => simp [e, h0 rfl]
+    | some a =>
+      obtain ⟨c', next, hc, hf, hi⟩ := h1 a rfl
+      obtain rfl : c = c' := by omega
+      have hr0 : ¬ room = 0#usize := by scalar_tac
+      obtain ⟨r, er, hrv⟩ := sub room 1#usize (by scalar_tac)
+      simp [e, hr0, er, hf]
+      exact ih s' next r (by simp at hrv; omega) hi
+
 /-- `nth` keeps an invariant that every step of the iterator keeps, and returns an item that some step
 yields. -/
 theorem nth_spec {I A : Type} (it : core.iter.traits.iterator.Iterator I A) (Inv : I → Prop)

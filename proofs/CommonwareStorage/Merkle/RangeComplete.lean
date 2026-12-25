@@ -139,20 +139,40 @@ theorem range_completeness_true {F H D PT NT PHT : Type} {E : Type _}
   dsimp only
   generalize alloc.vec.Vec.deref elementsV = elements
   step*
-  subst fn_post
+  · -- No structure has so many leaves.
+    rw [decide_eq_true_iff]
+    by_contra hc
+    obtain ⟨_, h, -⟩ := surface.family_peaks
+      (HI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI)
+      cret.family nodes leaves l l_post (by scalar_tac)
+    rw [h, ‹o = none›] at o_post; simp at o_post
+  rename' peaks => peaks0
+  subst nodes_post
   have hleaves : leaves.val = elements.length := by rw [leaves_post]; exact cast_len_u64 elements
   have hmax : elements.length ≤ Std.Usize.max / 4 := by scalar_tac
   have hpos : 0 < leaves.val := by scalar_tac
   have hsl : start.val < leaves.val := by scalar_tac
+  obtain ⟨hpk0, hsmall0, hvalid0, hnodup0⟩ := surface.family_some law ret
+    (elemOf (leafBytes_blanket ae) elements.val) leaves peaks0 (by rw [o_post, ‹o = some peaks0›])
   step with range_root_full law (leafBytes_blanket ae) leaves inactive elements s
     (alloc.vec.Vec.new (Std.U64 × D)) hleaves hpos (by simp [s_post])
     (by simp [alloc.vec.Vec.new]; scalar_tac) as ⟨ r, honest_nodes, hr ⟩
   cases r with
-  | Err e => rcases hr with rfl | rfl <;> simp
+  | Err e => exact absurd ⟨peaks0, hpk0, hsmall0, hvalid0, by scalar_tac⟩ hr
   | Ok honest =>
     simp only at hr ⊢
     obtain ⟨peaks, hpk, hsmall, hvalid, hroot, hcol⟩ := hr
+    obtain rfl := Option.some.inj (hpk0.symm.trans hpk)
     step*
+    · -- The honest nodes have distinct positions.
+      refine absurd (sorted_asc sorted_positions sorted_digests _ sorted_positions_post
+        (by simpa [alloc.vec.Vec.new] using sorted_positions_post3)
+        (sorted_positions_post4 (by simp [Ascends, alloc.vec.Vec.new])) ?_) (by
+          simpa [deref_val] using b_post.mp ‹b = true›)
+      rw [deref_val, hcol]
+      simpa [alloc.vec.Vec.new] using
+        ((peakEntriesN_perm law _ peaks0.val).map Prod.fst).nodup_iff.mp hnodup0
+    rename' peaks0 => peaks
     obtain ⟨lv, ⟨⟩⟩ := l
     obtain ⟨l1v, ⟨⟩⟩ := l1
     obtain ⟨l2v, ⟨⟩⟩ := l2
@@ -218,7 +238,7 @@ theorem range_completeness_true {F H D PT NT PHT : Type} {E : Type _}
     -- The proven range of elements.
     have hcount : «end».val = start.val + count.val := end_post
     have hrv : range.val = (elements.val.drop start.val).take count.val := by
-      rw [range_post, i4_post, i5_post, hi4, hi5, hcount]
+      rw [range_post, i5_post, i6_post, hi4, hi5, hcount]
       simp [List.slice]
     have hrlen : range.length = count.val := by
       simp only [Slice.length, hrv, List.length_take, List.length_drop]; scalar_tac
@@ -293,7 +313,7 @@ theorem range_completeness_true {F H D PT NT PHT : Type} {E : Type _}
           obtain rfl : i = 0 := by omega
           simp only [hiv, List.getElem_singleton, hE, Nat.add_zero]
           rw [s4_post]
-          simp [elemOf, hs1, t_post, i6_post, cast_usize_val elements start hs1])
+          simp [elemOf, hs1, t_post, i7_post, cast_usize_val elements start hs1])
         hpd1 honest hroot)
       obtain ⟨yr, yn⟩ := y
       simp only at hyp

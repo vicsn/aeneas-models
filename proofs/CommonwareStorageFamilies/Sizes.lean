@@ -76,6 +76,127 @@ theorem le_mmr {n : Nat} (hn : n < 2 ^ 64) : n ≤ mmr n := by
 
 theorem mmr_le (n : Nat) : mmr n ≤ 2 * n := by unfold mmr; omega
 
+/-- The numbers of bits below `l` add up if no bit is in both. -/
+theorem countP_add (f g e : Nat → Bool) (l : List Nat)
+    (h : ∀ i, (if f i then 1 else 0) = (if g i then 1 else 0) + (if e i then 1 else 0)) :
+    l.countP f = l.countP g + l.countP e := by
+  induction l with
+  | nil => simp
+  | cons a l ih => simp only [List.countP_cons, ih]; have := h a; omega
+
+/-- The bits of a multiple of `2 ^ h` and those below bit `h` add up. -/
+theorem ones_split (h k m : Nat) (hm : m < 2 ^ h) : ones (2 ^ h * k + m) = ones (2 ^ h * k) + ones m := by
+  refine countP_add _ _ _ _ (fun i => ?_)
+  have h1 := Nat.testBit_two_pow_mul_add k hm i
+  have h2 := Nat.testBit_two_pow_mul_add k (show 0 < 2 ^ h by positivity) i
+  simp only [Nat.add_zero, Nat.zero_testBit] at h2
+  rw [h1, h2]
+  by_cases hi : i < h
+  · simp [hi]
+  · have : m.testBit i = false := Nat.testBit_lt_two_pow
+      (hm.trans_le (Nat.pow_le_pow_right (by norm_num) (by omega)))
+    simp [hi, this]
+
+theorem ones_pred_pow (h : Nat) (hh : h ≤ 64) : ones (2 ^ h - 1) = h := by
+  induction h with
+  | zero => simp [ones_zero]
+  | succ h ih =>
+    have h0 : 0 < 2 ^ h := by positivity
+    have h1 : 2 ^ (h + 1) = 2 * 2 ^ h := by ring
+    rw [show 2 ^ (h + 1) - 1 = 2 ^ h + (2 ^ h - 1) by omega, ones_add_pow (by omega) (by omega),
+      ih (by omega)]
+
+/-- An aligned block adds one bit if the next larger block is aligned too. -/
+theorem ones_add_block {h s : Nat} (hh : h < 64) (hs : 2 ^ (h + 1) ∣ s) : ones (s + 2 ^ h) = ones s + 1 := by
+  obtain ⟨k, rfl⟩ := hs
+  rw [ones_split (h + 1) k (2 ^ h) (Nat.pow_lt_pow_right (by norm_num) (by omega))]
+  have := ones_add_pow (h := h) (m := 0) hh (by positivity)
+  simp only [Nat.add_zero, ones_zero] at this
+  omega
+
+theorem ones_add_block_le (d : Nat) : ∀ h s : Nat, h + d = 64 → 2 ^ h ∣ s → ones (s + 2 ^ h) ≤ ones s + 1 := by
+  induction d with
+  | zero =>
+    intro h s hd hs
+    obtain rfl : h = 64 := by omega
+    obtain ⟨k, rfl⟩ := hs
+    have : ∀ k, ones (2 ^ 64 * k) = 0 := by
+      intro k
+      unfold ones
+      rw [List.countP_eq_zero]
+      intro i hi
+      have hi := List.mem_range.mp hi
+      have := Nat.testBit_two_pow_mul_add k (show 0 < 2 ^ 64 by positivity) i
+      simp only [Nat.add_zero, hi, ite_true, Nat.zero_testBit] at this
+      rw [this]; simp
+    rw [show 2 ^ 64 * k + 2 ^ 64 = 2 ^ 64 * (k + 1) by ring, this, this]; omega
+  | succ d ih =>
+    intro h s hd hs
+    by_cases h1 : 2 ^ (h + 1) ∣ s
+    · rw [ones_add_block (by omega) h1]
+    · obtain ⟨k, rfl⟩ := hs
+      have e : 2 ^ (h + 1) = 2 ^ h * 2 := by ring
+      obtain ⟨j, rfl | rfl⟩ : ∃ j, k = 2 * j ∨ k = 2 * j + 1 := ⟨k / 2, by omega⟩
+      · exact absurd ⟨j, by rw [e]; ring⟩ h1
+      · have a1 := ones_add_block (h := h) (s := 2 ^ (h + 1) * j) (by omega) ⟨j, rfl⟩
+        have a2 := ih (h + 1) (2 ^ (h + 1) * j) (by omega) ⟨j, rfl⟩
+        rw [show 2 ^ h * (2 * j + 1) = 2 ^ (h + 1) * j + 2 ^ h by rw [e]; ring,
+          show 2 ^ (h + 1) * j + 2 ^ h + 2 ^ h = 2 ^ (h + 1) * j + 2 ^ (h + 1) by rw [e]; ring]
+        omega
+
+/-- The position of the MMR's node with `2 ^ h` leaves from `s`. -/
+def mmrNode (s h : Nat) : Nat := 2 * s + 2 ^ (h + 1) - 2 - ones s
+
+theorem ones_le_any (n : Nat) : ones n ≤ n := by
+  rcases Nat.lt_or_ge n (2 ^ 64) with h | h
+  · exact ones_le h
+  · have : ones n ≤ 64 := by unfold ones; exact List.countP_le_length.trans (by simp)
+    omega
+
+/-- The node follows its last leaf by its height. -/
+theorem mmrNode_eq {s h : Nat} (hh : h ≤ 62) (hs : 2 ^ h ∣ s) : mmr (s + (2 ^ h - 1)) + h = mmrNode s h := by
+  have h0 : 0 < 2 ^ h := by positivity
+  have h1 : 2 ^ (h + 1) = 2 * 2 ^ h := by ring
+  have h2 := ones_pred_pow h (by omega)
+  have h3 := ones_le_any s
+  have h4 := ones_le_any (2 ^ h - 1)
+  obtain ⟨k, rfl⟩ := hs
+  have := ones_split h k (2 ^ h - 1) (by omega)
+  unfold mmr mmrNode; omega
+
+theorem mmr_lt_succ (n : Nat) : mmr n < mmr (n + 1) := by
+  have := ones_add_block_le 64 0 n (by omega) (by simp)
+  have := ones_le_any n
+  simp only [pow_zero] at *
+  unfold mmr; omega
+
+theorem mmr_strictMono : StrictMono mmr := strictMono_nat_of_lt_succ mmr_lt_succ
+
+/-- A node comes before the leaf after its last one. -/
+theorem mmrNode_lt {s h : Nat} (hh : h ≤ 62) (hs : 2 ^ h ∣ s) : mmrNode s h < mmr (s + 2 ^ h) := by
+  have := ones_add_block_le (64 - h) h s (by omega) hs
+  have := ones_le_any s
+  have h0 : 0 < 2 ^ h := by positivity
+  have h1 : 2 ^ (h + 1) = 2 * 2 ^ h := by ring
+  unfold mmr mmrNode; omega
+
+theorem mmrNode_inj {s h t g : Nat} (hh : h ≤ 62) (hg : g ≤ 62) (hs : 2 ^ h ∣ s) (ht : 2 ^ g ∣ t)
+    (e : mmrNode s h = mmrNode t g) : s = t ∧ h = g := by
+  have a1 := mmrNode_lt hh hs
+  have a2 := mmrNode_lt hg ht
+  have b1 := mmrNode_eq hh hs
+  have b2 := mmrNode_eq hg ht
+  have h0 : 0 < 2 ^ h := by positivity
+  have g0 : 0 < 2 ^ g := by positivity
+  have last : s + 2 ^ h = t + 2 ^ g := by
+    rcases Nat.lt_trichotomy (s + 2 ^ h) (t + 2 ^ g) with c | c | c
+    · have := mmr_strictMono.monotone (show s + 2 ^ h ≤ t + (2 ^ g - 1) by omega); omega
+    · exact c
+    · have := mmr_strictMono.monotone (show t + 2 ^ g ≤ s + (2 ^ h - 1) by omega); omega
+  have hgh : h = g := by
+    rw [show s + (2 ^ h - 1) = t + (2 ^ g - 1) by omega] at b1; omega
+  subst hgh; exact ⟨by omega, rfl⟩
+
 /-! ## The MMB: `2 * n` nodes less the logarithm of `n + 1` -/
 
 /-- The number of nodes of an MMB of `n` leaves, and the position of its next leaf. -/
@@ -148,5 +269,63 @@ theorem birth_children {h n : Nat} (b : Birth h n) (hh : 2 ≤ h) :
   have e3 : 2 ^ (g + 1) * (2 * k + 1) = 2 ^ (g + 1) * (2 * k) + 2 ^ (g + 1) := by ring
   refine ⟨by omega, ⟨by omega, 2 * k, ?_⟩, ⟨by omega, 2 * k + 1, ?_⟩⟩ <;>
     simp only [show g + 1 - 1 = g by omega] <;> omega
+
+/-- The leaf at which the node with `2 ^ h` leaves from `s` is born. -/
+def birthOf (s h : Nat) : Nat := s + 3 * 2 ^ (h - 1) - 2
+
+theorem birth_birthOf {s h : Nat} (hh : 1 ≤ h) (hs : 2 ^ h ∣ s) : Birth h (birthOf s h) := by
+  obtain ⟨k, rfl⟩ := hs
+  have : 0 < 2 ^ (h - 1) := by positivity
+  exact ⟨hh, k, by unfold birthOf; omega⟩
+
+/-- The position of the MMB's node with `2 ^ h` leaves from `s`. -/
+def mmbNode (s h : Nat) : Nat := if h = 0 then mmb s else mmb (birthOf s h) + 1
+
+/-- One leaf is the birth of at most one node. -/
+theorem birth_height {h g n : Nat} (a : Birth h n) (b : Birth g n) : h = g := by
+  obtain ⟨a1, k, hk⟩ := a
+  obtain ⟨b1, j, hj⟩ := b
+  obtain ⟨h, rfl⟩ : ∃ i, h = i + 1 := ⟨h - 1, by omega⟩
+  obtain ⟨g, rfl⟩ : ∃ i, g = i + 1 := ⟨g - 1, by omega⟩
+  simp only [Nat.add_sub_cancel] at hk hj
+  have key : ∀ p q c d : Nat, p < q → 2 ^ (p + 1) * c + 3 * 2 ^ p ≠ 2 ^ (q + 1) * d + 3 * 2 ^ q := by
+    intro p q c d hpq e
+    obtain ⟨r, rfl⟩ : ∃ r, q = p + 1 + r := ⟨q - p - 1, by omega⟩
+    have h0 : 0 < 2 ^ p := by positivity
+    have e1 : 2 ^ (p + 1) * c + 3 * 2 ^ p = 2 ^ p * (2 * c + 3) := by ring
+    have e2 : 2 ^ (p + 1 + r + 1) * d + 3 * 2 ^ (p + 1 + r) = 2 ^ p * (2 * (2 ^ r * (2 * d + 3))) := by ring
+    rw [e1, e2] at e
+    have := Nat.eq_of_mul_eq_mul_left h0 e
+    omega
+  rcases Nat.lt_trichotomy h g with c | c | c
+  · exact absurd (hk.symm.trans hj) (key _ _ _ _ c)
+  · omega
+  · exact absurd (hj.symm.trans hk) (key _ _ _ _ c)
+
+theorem mmbNode_inj {s h t g : Nat} (hs : 2 ^ h ∣ s) (ht : 2 ^ g ∣ t)
+    (e : mmbNode s h = mmbNode t g) : s = t ∧ h = g := by
+  have leaf : ∀ {n m h : Nat}, Birth h m → mmb n ≠ mmb m + 1 := by
+    intro n m h b e
+    have := mmb_succ_of_birth b
+    rcases Nat.lt_or_ge m n with c | c
+    · have := mmb_strictMono.monotone (show m + 1 ≤ n from c); omega
+    · have := mmb_strictMono.monotone c; omega
+  unfold mmbNode at e
+  by_cases h0 : h = 0 <;> by_cases g0 : g = 0
+  · simp only [h0, g0, ite_true] at e ⊢
+    exact ⟨mmb_strictMono.injective e, trivial⟩
+  · simp only [h0, g0, ite_true, ite_false] at e
+    exact absurd e (leaf (birth_birthOf (by omega) ht))
+  · simp only [h0, g0, ite_true, ite_false] at e
+    exact absurd e.symm (leaf (birth_birthOf (by omega) hs))
+  · simp only [h0, g0, ite_false] at e
+    have e := mmb_strictMono.injective (show mmb (birthOf s h) = mmb (birthOf t g) by omega)
+    have b1 := birth_birthOf (by omega) hs
+    have b2 := birth_birthOf (by omega) ht
+    rw [e] at b1
+    obtain rfl := birth_height b1 b2
+    have : 0 < 2 ^ (h - 1) := by positivity
+    unfold birthOf at e
+    exact ⟨by omega, rfl⟩
 
 end families

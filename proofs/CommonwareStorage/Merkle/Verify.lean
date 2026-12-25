@@ -3,6 +3,7 @@ module
 public import CommonwareStorage.Merkle.Surface
 public import CommonwareStorage.Merkle.MultiExtract
 public import CommonwareStorage.Merkle.MultiReject
+public import CommonwareStorage.Merkle.MultiComplete
 
 /-! # `verify_range_binding` and `verify_multi_binding` return `true`
 
@@ -161,30 +162,13 @@ theorem verify_range_binding_true {F H D PT NT PHT : Type} {E : Type _}
   step as ⟨a, a_post⟩
   step as ⟨t1, t1_post⟩
   step as ⟨b, b_post⟩
-  step with surface.nodes_peaks.spec sret as ⟨o1, hpa⟩
-  step with surface.nodes_peaks.spec sret as ⟨o2, hpb⟩
-  rcases o1 with _ | pka
-  · simp
-  rcases o2 with _ | pkb
-  · simp
-  simp only []
-  step as ⟨va, hva⟩
-  split
-  swap
-  · simp
-  step as ⟨vb, hvb⟩
-  split
-  swap
-  · simp
-  have hva' : ValidFrom pka.val 0 proofA.leaves.1.val := by simpa [deref_val] using hva.mp ‹_›
-  have hvb' : ValidFrom pkb.val 0 proofB.leaves.1.val := by simpa [deref_val] using hvb.mp ‹_›
   step with verify_range_accepts ret ae proofA hasher startA ea root
-    (by scalar_tac) (fun _ _ _ => ⟨pka, hpa, hva'⟩) as ⟨ba, ba_post⟩
+    (by scalar_tac) (surface.family_peaks_valid ret.family hasher _) as ⟨ba, ba_post⟩
   split
   swap
   · simp
   step with verify_range_accepts ret ae proofB hasher startB eb root
-    (by scalar_tac) (fun _ _ _ => ⟨pkb, hpb, hvb'⟩) as ⟨bb, bb_post⟩
+    (by scalar_tac) (surface.family_peaks_valid ret.family hasher _) as ⟨bb, bb_post⟩
   split
   swap
   · simp
@@ -456,6 +440,115 @@ theorem verify_multi_returns {F H D E PT NT PHT : Type}
     simp [core.slice.Slice.is_empty, hne, HI, hby, hlen, hs', hed, multi_bridge.location_new_eq, hit]
     exact (Std.bind_ok _ _).trans hb
 
+/-- `multi_proof_positions` rejects a leaf count that the family does not allow. -/
+theorem multi_proof_positions_invalid {F PT NT PHT : Type _} {AI : assumed.AF F PT NT PHT}
+    (leaves : merkle.location.Location F) (locations : Slice (merkle.location.Location F))
+    (mx : merkle.location.Location F) (hm : AI.FamilyInst.MAX_LEAVES = ok mx) (hl : ¬ leaves.1.val ≤ mx.1.val) :
+    ∃ e, merkle.proof.multi_proof_positions AI.FamilyInst leaves locations = ok (.Err e) := by
+  unfold merkle.proof.multi_proof_positions merkle.proof.multi_proof_positions_by
+  obtain ⟨o, ho, -, -⟩ := spec_exists (core.slice.Slice.split_first.spec locations)
+  rw [ho]
+  have hs : merkle.position.Position.Insts.CoreConvertTryFromLocationError.try_from AI.FamilyInst leaves =
+      ok (.Err (merkle.Error.LocationOverflow leaves)) := surface.try_from_err leaves.1 mx hm hl
+  cases o with
+  | none => simp
+  | some p =>
+    obtain ⟨first, rest⟩ := p
+    simp only [Std.bind_ok, merkle.proof.multi_proof_positions.closure.Insts.CoreOpsFunctionFnTupleShared0LocationLocation.call]
+    obtain ⟨r, hr, -⟩ := spec_exists (multi_bridge.check_bounds.spec hm leaves first)
+    cases r with
+    | Err e => simp [hr, core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    | Ok u => simp [hr, core.result.Result.Insts.CoreOpsTry.branch, hs,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+
+theorem multi_inputs_invalid {F D E PT NT PHT : Type _} {AI : assumed.AF F PT NT PHT}
+    {DI : commonware_cryptography.Digest D} {AE : core.convert.AsRef E (Slice Std.U8)}
+    (proof : merkle.proof.Proof F D) (els : Slice (merkle.location.Location F × E))
+    (mx : merkle.location.Location F) (hm : AI.FamilyInst.MAX_LEAVES = ok mx)
+    (hl : ¬ proof.leaves.1.val ≤ mx.1.val) :
+    merkle.formal.environment.proof.multi_inputs AI.FamilyInst DI AE proof els = ok none := by
+  obtain ⟨S, hS⟩ : ∃ locs : Slice (merkle.location.Location F),
+      locs.val = els.val.map Prod.fst :=
+    ⟨Slice.from (els.val.map Prod.fst) (by rw [List.length_map]; exact els.property),
+      by rw [Slice.from_val]⟩
+  obtain ⟨e, he⟩ := multi_proof_positions_invalid proof.leaves S mx hm hl
+  obtain ⟨o, ho, rfl⟩ := spec_exists (surface.multi_inputs.none (DI := DI) (AE := AE)
+    proof els S hS _ he (by simp))
+  exact ho
+
+theorem verify_multi_invalid {F H D E PT NT PHT : Type}
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : surface.CryptoReturns AI CHI) {AE : core.convert.AsRef E (Slice Std.U8)}
+    (proof : merkle.proof.Proof F D) (hasher : merkle.hasher.Standard H)
+    (els : Slice (merkle.location.Location F × E)) (root : D) (ne : els.length ≠ 0)
+    (mx : merkle.location.Location F) (hm : AI.FamilyInst.MAX_LEAVES = ok mx)
+    (hl : ¬ proof.leaves.1.val ≤ mx.1.val) :
+    merkle.proof.Proof.verify_multi_inclusion AI.FamilyInst CHI.DigestInst
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI) AE proof
+      hasher els root = ok false := by
+  let HI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI
+  obtain ⟨locs, hlocs⟩ : ∃ locs : Slice (merkle.location.Location F),
+      locs.val = els.val.map Prod.fst :=
+    ⟨Slice.from (els.val.map Prod.fst) (by rw [List.length_map]; exact els.property),
+      by rw [Slice.from_val]⟩
+  obtain ⟨e, he⟩ := multi_proof_positions_invalid proof.leaves locs mx hm hl
+  have hby := multi_bridge.multi_proof_positions_by_eq (AI := AI) (LB := merkle.proof.LeafBytes.Blanket AE)
+    CHI.DigestInst HI proof.leaves els locs hlocs
+  rw [he] at hby
+  have hne : ¬ els.val = [] := fun h => ne (by rw [Slice.length, h]; rfl)
+  unfold merkle.proof.Proof.verify_multi_inclusion merkle.proof.Proof.verify_multi_inclusion_leaves
+  simp [core.slice.Slice.is_empty, hne, HI, hby]
+
+/-- The positions that `multi_inputs` gives ascend strictly: they are those of different nodes. -/
+theorem multi_inputs_asc {F H D E PT NT PHT : Type}
+    {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
+    (ret : surface.CryptoReturns AI CHI) {AE : core.convert.AsRef E (Slice Std.U8)}
+    (ae : ∀ e, ∃ s, AE.as_ref e = ok s) (hasher : merkle.hasher.Standard H)
+    (proof : merkle.proof.Proof F D) (els : Slice (merkle.location.Location F × E))
+    (hn : els.length < Std.Usize.max / 64) (l : alloc.vec.Vec element.Peak)
+    (hp : FamilyNodes.Insts.Commonware_storageMerkleFormalEnvironmentProofElementNodes.peaks AI
+      (merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI)
+      { hasher, family := () } proof.leaves.1 = ok (some l))
+    {L X Q} (hin : merkle.formal.environment.proof.multi_inputs AI.FamilyInst CHI.DigestInst AE proof els =
+      ok (some (L, X, Q))) : AscFrom Q.val 0 := by
+  have sret := surface.standard_returns ret
+  have law := surface.lawful sret hasher
+  obtain ⟨S, hS⟩ : ∃ locs : Slice (merkle.location.Location F),
+      locs.val = els.val.map Prod.fst :=
+    ⟨Slice.from (els.val.map Prod.fst) (by rw [List.length_map]; exact els.property),
+      by rw [Slice.from_val]⟩
+  have hSl : S.length = els.length := by simp [Slice.length, hS]
+  obtain ⟨r, hr, hrp⟩ := spec_exists (multi_bridge.multi_proof_positions.spec law ret.family
+    { hasher, family := () } proof.leaves S l hp (by rw [hSl]; exact hn))
+  have hnone : ¬ ∀ ps, r = .Ok ps → ps.length ≠ proof.digests.length := by
+    intro h
+    obtain ⟨o, ho, hoo⟩ := spec_exists (surface.multi_inputs.none (DI := CHI.DigestInst) (AE := AE)
+      proof els S hS r hr h)
+    rw [hin, hoo] at ho; simp at ho
+  push_neg at hnone
+  obtain ⟨ps, rfl, hlen⟩ := hnone
+  obtain ⟨o, ho, L', X', Q', rfl, -, -, hQ⟩ := spec_exists (surface.multi_inputs.some
+    (DI := CHI.DigestInst) ae proof els S hS ps hr hlen)
+  rw [hin] at ho
+  simp only [ok.injEq, Option.some.injEq, Prod.mk.injEq] at ho
+  obtain ⟨-, -, rfl⟩ := ho
+  obtain ⟨hne, hasc, hlt⟩ := hrp ⟨ps, rfl⟩
+  have hasc' : AscFrom (S.val.map (fun x => x.1)) 0 := by
+    intro j hj _
+    rw [List.length_map] at hj
+    have h := List.isChain_iff_getElem.mp hasc j hj
+    simpa only [List.getElem_map] using h
+  obtain ⟨hpk, h64, valid, hnd⟩ := surface.family_some law sret (fun _ => Slice.new Std.U8) _ l hp
+  obtain ⟨r', hr', hps⟩ := spec_exists (surface.multi_proof_positions.reads sret hasher law (fun _ => Slice.new Std.U8)
+    proof.leaves S l hp valid h64 (by rw [hSl]; exact hn)
+    (fun h => hne (List.eq_nil_of_length_eq_zero h)) hasc' (fun x hx => hlt x hx))
+  obtain ⟨ps', rfl, hperm, hsorted⟩ := hps
+  obtain rfl : ps = ps' := by rw [hr] at hr'; simpa using hr'
+  rw [hQ]
+  refine asc_of_sorted_nodup _ hsorted (hperm.nodup_iff.mpr ?_)
+  exact hnd.sublist ((peakReadsN_sublist law _ _ l.val 0).map Prod.fst)
+
 set_option maxHeartbeats 4000000 in
 theorem verify_multi_binding_true {F H D E PT NT PHT : Type}
     {AI : assumed.AF F PT NT PHT} {CHI : commonware_cryptography.Hasher H D}
@@ -478,11 +571,42 @@ theorem verify_multi_binding_true {F H D E PT NT PHT : Type}
   generalize hmA : merkle.formal.environment.proof.multi_inputs AI.FamilyInst CHI.DigestInst AE proofA ea = mA
   generalize hmB : merkle.formal.environment.proof.multi_inputs AI.FamilyInst CHI.DigestInst AE proofB eb = mB
   step*
-  have ho : o = some peaks_a := ‹_›
-  have ho1 : o1 = some peaks_b := ‹_›
-  subst ho ho1
-  have hva' : ValidFrom peaks_a.val 0 proofA.leaves.1.val := by simpa [deref_val] using b_post.mp ‹_›
-  have hvb' : ValidFrom peaks_b.val 0 proofB.leaves.1.val := by simpa [deref_val] using b1_post.mp ‹_›
+  obtain ⟨mx, hm⟩ := ret.family.max_leaves
+  have hlenA : ea.length ≠ 0 := by scalar_tac
+  have hlenB : eb.length ≠ 0 := by scalar_tac
+  -- A proof with a leaf count that the family does not allow has no inputs and is rejected.
+  by_cases hla : proofA.leaves.1.val ≤ mx.1.val
+  swap
+  · have hB : ∃ o, mB = ok o := by
+      by_cases hlb : proofB.leaves.1.val ≤ mx.1.val
+      · obtain ⟨peaks_b, o1_post, -⟩ := surface.family_peaks
+          (HI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI) ret.family
+          { hasher, family := () } proofB.leaves.1 mx hm hlb
+        obtain ⟨o, ho, -⟩ := spec_exists (surface.multi_inputs.spec sret
+          (DI := CHI.DigestInst) ae proofB eb _ peaks_b o1_post (by scalar_tac))
+        exact ⟨o, by rw [← hmB, ho]⟩
+      · exact ⟨none, by rw [← hmB, multi_inputs_invalid proofB eb mx hm hlb]⟩
+    obtain ⟨o, hB⟩ := hB
+    rw [← hmA, multi_inputs_invalid proofA ea mx hm hla, hB]
+    simp only [Std.bind_ok]
+    rw [verify_multi_invalid ret proofA hasher ea root hlenA mx hm hla]
+    simp
+  obtain ⟨peaks_a, o_post, ha64, hva', -⟩ := surface.family_peaks
+    (HI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI) ret.family
+    { hasher, family := () } proofA.leaves.1 mx hm hla
+  by_cases hlb : proofB.leaves.1.val ≤ mx.1.val
+  swap
+  · obtain ⟨oa, hinA, -⟩ := spec_exists (surface.multi_inputs.spec sret
+      (DI := CHI.DigestInst) ae proofA ea _ peaks_a o_post (by scalar_tac))
+    rw [← hmA, hinA, ← hmB, multi_inputs_invalid proofB eb mx hm hlb]
+    obtain ⟨ba, hba⟩ := verify_multi_returns ret ne_ok ae proofA hasher ea root hlenA peaks_a
+      o_post (by scalar_tac) hva'
+    rcases oa with _ | ⟨LA, XA, QA⟩ <;>
+      simp only [Std.bind_ok, hba, verify_multi_invalid ret proofB hasher eb root hlenB mx hm hlb] <;>
+      cases ba <;> simp
+  obtain ⟨peaks_b, o1_post, hb64, hvb', -⟩ := surface.family_peaks
+    (HI := merkle.hasher.Standard.Insts.Commonware_storageMerkleHasherHasher AI.FamilyInst CHI) ret.family
+    { hasher, family := () } proofB.leaves.1 mx hm hlb
   obtain ⟨oa, hinA, hvA⟩ := spec_exists (surface.multi_inputs.spec sret
     (DI := CHI.DigestInst) ae proofA ea _ peaks_a o_post (by scalar_tac))
   obtain ⟨ob, hinB, hvB⟩ := spec_exists (surface.multi_inputs.spec sret
@@ -516,18 +640,8 @@ theorem verify_multi_binding_true {F H D E PT NT PHT : Type}
   obtain ⟨hLA, hXA⟩ := hvA LA XA QA rfl
   obtain ⟨hLB, hXB⟩ := hvB LB XB QB rfl
   simp only []
-  step with descends.spec as ⟨da, da_post⟩
-  split
-  · simp
-  step with descends.spec as ⟨db, db_post⟩
-  split
-  · simp
-  have hda : AscFrom QA.val 0 := by
-    have := not_not.mp fun h => ‹¬da = true› (da_post.mpr h)
-    simpa [deref_val] using this
-  have hdb : AscFrom QB.val 0 := by
-    have := not_not.mp fun h => ‹¬db = true› (db_post.mpr h)
-    simpa [deref_val] using this
+  have hda : AscFrom QA.val 0 := multi_inputs_asc ret ae hasher proofA ea (by scalar_tac) peaks_a o_post hinA
+  have hdb : AscFrom QB.val 0 := multi_inputs_asc ret ae hasher proofB eb (by scalar_tac) peaks_b o1_post hinB
   step with surface.verify_multi_inclusion.spec ret ne_ok ae proofA hasher ea root (by scalar_tac) peaks_a
     o_post (by scalar_tac) hva' (by
       intro L X Q h; rw [hinA] at h
@@ -555,11 +669,11 @@ theorem verify_multi_binding_true {F H D E PT NT PHT : Type}
         fun s => by simp [Shared0T.Insts.CoreConvertAsRef.as_ref, Slice.Insts.CoreConvertAsRefSlice.as_ref]
       have hae' := leafBytes_blanket ae'
       step*
-      rw [‹o4 = some ra›] at o4_post
-      rw [‹o5 = some rb›] at o5_post
-      obtain ⟨LA', hLA', hra⟩ := Option.bind_eq_some_iff.mp o4_post.symm
+      rw [‹o2 = some ra›] at o2_post
+      rw [‹o3 = some rb›] at o3_post
+      obtain ⟨LA', hLA', hra⟩ := Option.bind_eq_some_iff.mp o2_post.symm
       obtain ⟨fa, hfa, rfl⟩ := Option.map_eq_some_iff.mp hra
-      obtain ⟨LB', hLB', hrb⟩ := Option.bind_eq_some_iff.mp o5_post.symm
+      obtain ⟨LB', hLB', hrb⟩ := Option.bind_eq_some_iff.mp o3_post.symm
       obtain ⟨fb, hfb, rfl⟩ := Option.map_eq_some_iff.mp hrb
       have hka1 : ka.val < ea.length := by scalar_tac
       have hkb1 : kb.val < eb.length := by scalar_tac
@@ -587,16 +701,16 @@ theorem verify_multi_binding_true {F H D E PT NT PHT : Type}
       have heb : kb.val < XB.deref.val.length := by simp [deref_val, hXB]; exact hkb1
       have ea_eq : a = elemF (leafBytes_blanket ae') (XA.deref.val[ka.val]'hea) := by
         rw [hE, a_post]; simp [deref_val]
-      have eb_eq : b6 = elemF (leafBytes_blanket ae') (XB.deref.val[kb.val]'heb) := by
-        rw [hE, b6_post]; simp [deref_val]
+      have eb_eq : b2 = elemF (leafBytes_blanket ae') (XB.deref.val[kb.val]'heb) := by
+        rw [hE, b2_post]; simp [deref_val]
       have differ : elemF (leafBytes_blanket ae') (XA.deref.val[ka.val]'hea) ≠
           elemF (leafBytes_blanket ae') (XB.deref.val[kb.val]'heb) := by
-        rw [← ea_eq, ← eb_eq]; exact fun h => ‹¬b7 = true› (b7_post.mpr h)
+        rw [← ea_eq, ← eb_eq]; exact fun h => ‹¬b3 = true› (b3_post.mpr h)
       rw [ea_eq, eb_eq]
       step with extract_multi.spec law (leafBytes_blanket ae') location proofA.leaves.1 proofB.leaves.1
         proofA.inactive_peaks proofB.inactive_peaks _ _ LA' LB' fa fb hLA' hLB' hfa hfb
-        (b8_post.mp ‹_›) ka.val kb.val hka hkb (fun h1 h2 => differ) hea heb
-      obtain ⟨c, hc, coll⟩ := o6_post hea heb
+        (b4_post.mp ‹_›) ka.val kb.val hka hkb (fun h1 h2 => differ) hea heb
+      obtain ⟨c, hc, coll⟩ := o4_post hea heb
       rw [hc]
       simp only
       rw [← ea_eq, ← eb_eq] at coll

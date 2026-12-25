@@ -6,8 +6,7 @@ public import CommonwareStorage.Merkle.MultiSort
 
 The extracted `sort_nodes` in `storage/src/merkle/formal/environment/model.rs` places each pair of a list of nodes
 into a list of positions and a list of digests. Whatever place it picks, the pairs it returns are a permutation of those it
-was given, and the pairs stay together; the
-claim checks at run time that the result ascends. Checked; nothing here is trusted.
+was given, and the pairs stay together. The positions ascend. Checked; nothing here is trusted.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -60,6 +59,38 @@ theorem mem_zip_push {α β : Type _} (ps : List α) (ds : List β) (p : α) (d 
   simp only [List.mem_append, List.mem_singleton]
   tauto
 
+/-- The positions do not descend. -/
+def Ascends (l : List Std.U64) : Prop := l.Pairwise (fun a b => a.val ≤ b.val)
+
+/-- Placing a position before the first that is not below it keeps the order. -/
+theorem ascends_insert (p : Std.U64) (l : List Std.U64) (hs : Ascends l) :
+    Ascends (l.insertIdx (l.takeWhile (fun x => decide (x < p))).length p) := by
+  induction l with
+  | nil => simp [Ascends]
+  | cons a t ih =>
+    obtain ⟨ha, ht⟩ := List.pairwise_cons.mp hs
+    by_cases h : a < p
+    · have hd : decide (a < p) = true := by simpa using h
+      rw [List.takeWhile_cons, hd]
+      simp only [ite_true, List.length_cons, List.insertIdx_succ_cons]
+      refine List.pairwise_cons.mpr ⟨fun x hx => ?_, ih ht⟩
+      rw [List.mem_insertIdx (List.takeWhile_prefix _).length_le] at hx
+      rcases hx with rfl | hx
+      · scalar_tac
+      · exact ha x hx
+    · have hd : decide (a < p) = false := by simpa using h
+      rw [List.takeWhile_cons, hd]
+      simp only [Bool.false_eq_true, ite_false, List.length_nil, List.insertIdx_zero]
+      refine List.pairwise_cons.mpr ⟨fun x hx => ?_, hs⟩
+      rcases List.mem_cons.mp hx with rfl | hx
+      · scalar_tac
+      · have := ha x hx; scalar_tac
+
+theorem ascends_push (p : Std.U64) (l : List Std.U64) (hs : Ascends l)
+    (hk : (l.takeWhile (fun x => decide (x < p))).length = l.length) : Ascends (l ++ [p]) := by
+  have := ascends_insert p l hs
+  rwa [hk, List.insertIdx_length_self] at this
+
 /-- The same statement with a room bound that the recursion preserves. -/
 @[local step] theorem sort_nodes.aux (C : core.marker.Copy D) (nodes : Slice (Std.U64 × D))
     (i : Std.Usize) (out_positions : alloc.vec.Vec Std.U64)
@@ -69,10 +100,11 @@ theorem mem_zip_push {α β : Type _} (ps : List α) (ds : List β) (p : α) (d 
       r.1.length = r.2.length ∧
       (∀ e ∈ out_positions.val.zip out_digests.val, e ∈ r.1.val.zip r.2.val) ∧
       (∀ e ∈ nodes.val.drop i.val, e ∈ r.1.val.zip r.2.val) ∧
-      (r.1.val.zip r.2.val).Perm (out_positions.val.zip out_digests.val ++ nodes.val.drop i.val) ⦄ := by
+      (r.1.val.zip r.2.val).Perm (out_positions.val.zip out_digests.val ++ nodes.val.drop i.val) ∧
+      (Ascends out_positions.val → Ascends r.1.val) ⦄ := by
   unfold formal.environment.model.sort_nodes
   step*
-  · refine ⟨hlen, fun e he => he, ?_, ?_⟩
+  · refine ⟨hlen, fun e he => he, ?_, ?_, fun h => h⟩
     · intro e he
       rw [List.drop_of_length_le (l := nodes.val) (by scalar_tac)] at he
       simp at he
@@ -89,11 +121,29 @@ theorem mem_zip_push {α β : Type _} (ps : List α) (ds : List β) (p : α) (d 
     exact he
   have hdrop : nodes.val.drop i.val = (position, digest) :: nodes.val.drop (i.val + 1) := by
     rw [List.drop_eq_getElem_cons hiN, ← p_post]
-  step with core.slice.Slice.partition_point.spec_le_length
-    (formal.environment.model.sort_nodes.closure.Insts.CoreOpsFunctionFnMutTupleShared0U64Bool C)
-    _ _ (by
-      intro p x _
-      simp [formal.environment.model.sort_nodes.closure.Insts.CoreOpsFunctionFnMutTupleShared0U64Bool.call_mut]) as ⟨«at», at_post⟩
+  have hcall : ∀ (p : Std.U64) (x : Std.U64),
+      (formal.environment.model.sort_nodes.closure.Insts.CoreOpsFunctionFnMutTupleShared0U64Bool C).call_mut
+        p x = ok (decide (x < p), p) := by
+    intro p x
+    simp [formal.environment.model.sort_nodes.closure.Insts.CoreOpsFunctionFnMutTupleShared0U64Bool.call_mut]
+  have hpart : core.slice.Slice.partition_point
+      (formal.environment.model.sort_nodes.closure.Insts.CoreOpsFunctionFnMutTupleShared0U64Bool C)
+      out_positions.deref position ⦃ at_ => Ascends out_positions.val →
+        at_.val = (out_positions.val.takeWhile (fun x => decide (x < position))).length ⦄ := by
+    by_cases hs : Ascends out_positions.val
+    · refine Std.WP.spec_mono (core.slice.Slice.partition_point.spec
+        (formal.environment.model.sort_nodes.closure.Insts.CoreOpsFunctionFnMutTupleShared0U64Bool C)
+        out_positions.deref position (fun x => decide (x < position)) (fun x _ => hcall position x) ?_)
+        (fun r h _ => by simpa [deref_val] using h.1)
+      intro i j hi hj hij hp
+      simp only [deref_val, decide_eq_true_eq] at hp ⊢
+      have := List.pairwise_iff_getElem.mp hs i j (by simpa [Slice.length, deref_val] using hi)
+        (by simpa [Slice.length, deref_val] using hj) hij
+      scalar_tac
+    · refine Std.WP.spec_mono (core.slice.Slice.partition_point.spec_le_length
+        (formal.environment.model.sort_nodes.closure.Insts.CoreOpsFunctionFnMutTupleShared0U64Bool C)
+        out_positions.deref position (fun p x _ => by rw [hcall]; simp)) (fun r _ h => absurd h hs)
+  step with hpart as ⟨«at», at_post⟩
   by_cases h1 : «at» ≥ out_positions.len
   · rw [if_pos h1]
     step*
@@ -103,7 +153,7 @@ theorem mem_zip_push {α β : Type _} (ps : List α) (ds : List β) (p : α) (d 
     · rw [vec_length, hxp, i3_post]
       simp only [List.length_append, List.length_singleton, Slice.length]
       omega
-    · refine ⟨r_post, ?_, ?_, ?_⟩
+    · refine ⟨r_post, ?_, ?_, ?_, ?_⟩
       · intro e he
         apply r_post1
         rw [hxp, x_post]
@@ -119,6 +169,12 @@ theorem mem_zip_push {α β : Type _} (ps : List α) (ds : List β) (p : α) (d 
       · refine r_post3.trans ?_
         rw [hxp, x_post, zip_push_eq _ _ _ _ hl, i3_post, hdrop]
         simp
+      · intro hs
+        apply r_post4
+        rw [hxp]
+        refine ascends_push _ _ hs (Nat.le_antisymm (List.takeWhile_prefix _).length_le ?_)
+        rw [← at_post hs]
+        simpa [alloc.vec.Vec.len] using h1
   · rw [if_neg h1]
     have h2 : ¬ «at» ≥ out_digests.len := by
       simp [alloc.vec.Vec.len, alloc.vec.Vec.length] at h1 ⊢
@@ -135,7 +191,7 @@ theorem mem_zip_push {α β : Type _} (ps : List α) (ds : List β) (p : α) (d 
     · rw [vec_length, hxp, i3_post, List.length_insertIdx_of_le_length (by omega)]
       simp only [Slice.length]
       omega
-    · refine ⟨r_post, ?_, ?_, ?_⟩
+    · refine ⟨r_post, ?_, ?_, ?_, ?_⟩
       · intro e he
         apply r_post1
         rw [hxp, x_post]
@@ -152,6 +208,10 @@ theorem mem_zip_push {α β : Type _} (ps : List α) (ds : List β) (p : α) (d 
         rw [hxp, x_post, zip_insertIdx_eq _ _ _ _ hl _ hk', i3_post, hdrop]
         refine ((List.perm_insertIdx _ _ (by simp [List.length_zip]; omega)).append_right _).trans ?_
         exact List.perm_middle.symm
+      · intro hs
+        apply r_post4
+        rw [hxp, at_post hs]
+        exact ascends_insert _ _ hs
 termination_by nodes.length - i.val
 decreasing_by all_goals scalar_decr_tac
 
@@ -164,7 +224,8 @@ decreasing_by all_goals scalar_decr_tac
       r.1.length = r.2.length ∧
       (∀ e ∈ out_positions.val.zip out_digests.val, e ∈ r.1.val.zip r.2.val) ∧
       (∀ e ∈ nodes.val.drop i.val, e ∈ r.1.val.zip r.2.val) ∧
-      (r.1.val.zip r.2.val).Perm (out_positions.val.zip out_digests.val ++ nodes.val.drop i.val) ⦄ :=
+      (r.1.val.zip r.2.val).Perm (out_positions.val.zip out_digests.val ++ nodes.val.drop i.val) ∧
+      (Ascends out_positions.val → Ascends r.1.val) ⦄ :=
   sort_nodes.aux C nodes i out_positions out_digests hlen (by omega)
 
 end commonware_storage.merkle.formal
