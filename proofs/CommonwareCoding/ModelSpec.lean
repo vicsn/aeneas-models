@@ -25,6 +25,22 @@ def MDS (words : List (List Shard)) (n k : Nat) : Prop :=
   ∀ a ∈ words, ∀ b ∈ words, WF a n → WF b n →
     ∀ ps : List Nat, ps.Nodup → k ≤ ps.length → (∀ p ∈ ps, p < n ∧ a[p]? = b[p]?) → a = b
 
+/-- Well-formed words of the table with the same first `k` shards are equal. -/
+def Systematic (words : List (List Shard)) (n k : Nat) : Prop :=
+  ∀ a ∈ words, ∀ b ∈ words, WF a n → WF b n → a.take k = b.take k → a = b
+
+/-- An MDS table is systematic. -/
+theorem MDS.systematic {words : List (List Shard)} {n k : Nat} (h : MDS words n k) (hk : k ≤ n) :
+    Systematic words n k := by
+  intro a ha b hb hwa hwb ht
+  apply h a ha b hb hwa hwb (List.range k) List.nodup_range (by simp)
+  intro p hp
+  simp only [List.mem_range] at hp
+  refine ⟨by omega, ?_⟩
+  have e := congrArg (fun l => l[p]?) ht
+  simp only [List.getElem?_take_of_lt hp] at e
+  exact e
+
 /-- The codewords of the model's table. -/
 def table {H C : Type _} (model : formal.environment.model.Model H C) : List (List Shard) :=
   model.words.val.map (fun w => w.val)
@@ -413,6 +429,182 @@ decreasing_by all_goals (simp_all; scalar_tac)
        · exact r_post r_post1 x (by rw [a1_post]; exact hx) r_post3 y r_post4 r_post5 r_post6)
 termination_by words.length - a.val
 decreasing_by all_goals (simp_all; scalar_tac)
+
+/-- Words with the same first `k` shards agree on those positions. -/
+theorem agr_of_take (a b : List Shard) (k : Nat) (h : a.take k = b.take k) : agr a b k = k := by
+  unfold agr
+  have hall : ((List.range' 0 k).filter (fun j => a[j]? = b[j]?)) = List.range' 0 k := by
+    rw [List.filter_eq_self]
+    intro j hj
+    simp only [List.mem_range'_1] at hj
+    have e := congrArg (fun l => l[j]?) h
+    simp only [List.getElem?_take_of_lt (show j < k by omega)] at e
+    simpa using e
+  rw [hall, List.length_range']
+
+/-- Words of `n` shards that agree on all `n` positions are equal. -/
+theorem eq_of_agr (a b : List Shard) (n : Nat) (ha : WF a n) (hb : WF b n) (h : agr a b n = n) :
+    a = b := by
+  unfold agr at h
+  have hall := List.length_filter_eq_length_iff.mp (by rw [h, List.length_range'])
+  apply List.ext_getElem?
+  intro j
+  by_cases hj : j < n
+  · simpa using hall j (by simp only [List.mem_range'_1]; omega)
+  · rw [List.getElem?_eq_none (by rw [ha]; omega), List.getElem?_eq_none (by rw [hb]; omega)]
+
+theorem agreements_spec (a b : Slice Shard) (n : Std.Usize)
+    (ha : n.val ≤ a.length) (hb : n.val ≤ b.length) :
+    formal.environment.model.code.agreements a b n ⦃ r => r.val = agr a.val b.val n.val ⦄ := by
+  unfold formal.environment.model.code.agreements
+  step*
+  rw [r_post]; simp [agr]
+
+theorem extended_loop_spec (words : Slice (alloc.vec.Vec Shard)) (word : Slice Shard)
+    (n k b : Std.Usize) (hword : word.length = n.val) (hk : k.val ≤ n.val)
+    (hb : b.val ≤ words.length) :
+    formal.environment.model.code.extended_loop words word n k b ⦃ r => r = true →
+      ∀ y ∈ words.val.drop b.val, WF y.val n.val → word.val.take k.val = y.val.take k.val →
+        word.val = y.val ⦄ := by
+  unfold formal.environment.model.code.extended_loop
+  dsimp only
+  split
+  swap
+  · have : words.val.length ≤ b.val := by scalar_tac
+    simp [List.drop_of_length_le this]
+  have hbl : b.val < words.length := by scalar_tac
+  have hd := List.drop_eq_getElem_cons (l := words.val) (i := b.val) hbl
+  have next : (do
+      let b1 ← b + 1#usize
+      formal.environment.model.code.extended_loop words word n k b1) ⦃ r => r = true →
+        ∀ y ∈ words.val.drop (b.val + 1), WF y.val n.val →
+          word.val.take k.val = y.val.take k.val → word.val = y.val ⦄ := by
+    apply Std.WP.spec_bind (Pₘ := fun x : Std.Usize => x.val = b.val + 1) (by step*)
+    intro b1 hb1
+    have := extended_loop_spec words word n k b1 hword hk (by omega)
+    rw [hb1] at this
+    exact this
+  apply Std.WP.spec_bind (Slice.index_usize_spec words b hbl)
+  intro v hv
+  have hv' : v = words.val[b.val] := by simpa using hv
+  have lift : (WF v.val n.val → word.val.take k.val = v.val.take k.val → word.val = v.val) →
+      (do
+        let b1 ← b + 1#usize
+        formal.environment.model.code.extended_loop words word n k b1) ⦃ r => r = true →
+          ∀ y ∈ words.val.drop b.val, WF y.val n.val →
+            word.val.take k.val = y.val.take k.val → word.val = y.val ⦄ := by
+    intro h
+    apply Std.WP.spec_mono next
+    intro r hr ht y hy hw he
+    rw [hd, List.mem_cons, ← hv'] at hy
+    rcases hy with hy | hy
+    · subst hy; exact h hw he
+    · exact hr ht y hy hw he
+  split
+  next hl =>
+    have hvl : v.val.length = n.val := by
+      have := congrArg UScalar.val hl
+      simpa [alloc.vec.Vec.len_val, alloc.vec.Vec.length] using this
+    have hvd : (alloc.vec.Vec.deref v).length = n.val := by
+      simpa [alloc.vec.Vec.length] using hvl
+    apply Std.WP.spec_bind (agreements_spec word (alloc.vec.Vec.deref v) k (by omega) (by omega))
+    intro i2 hi2
+    split
+    next hk2 =>
+      apply Std.WP.spec_bind (agreements_spec word (alloc.vec.Vec.deref v) n (by omega) (by omega))
+      intro i3 hi3
+      split
+      · simp
+      next hn =>
+        apply lift
+        intro hw _
+        have h3 : i3.val = n.val := by simpa using hn
+        exact eq_of_agr word.val v.val n.val hword hw (by rw [basic.deref_val] at hi3; omega)
+    next hk2 =>
+      apply lift
+      intro _ ht
+      exfalso
+      apply hk2
+      apply UScalar.eq_of_val_eq
+      rw [hi2, basic.deref_val]
+      exact agr_of_take word.val v.val k.val ht
+  next hl =>
+    apply lift
+    intro hw _
+    exfalso
+    apply hl
+    apply UScalar.eq_of_val_eq
+    simpa [WF] using hw
+termination_by words.length - b.val
+decreasing_by all_goals (simp_all; scalar_tac)
+
+theorem systematic_loop_spec (words : Slice (alloc.vec.Vec Shard)) (n k a : Std.Usize)
+    (hk : k.val ≤ n.val) (ha : a.val ≤ words.length) :
+    formal.environment.model.code.systematic_loop words n k a ⦃ r => r = true →
+      ∀ x ∈ words.val.drop a.val, WF x.val n.val → ∀ y ∈ words.val, WF y.val n.val →
+        x.val.take k.val = y.val.take k.val → x.val = y.val ⦄ := by
+  unfold formal.environment.model.code.systematic_loop
+  dsimp only
+  split
+  swap
+  · have : words.val.length ≤ a.val := by scalar_tac
+    simp [List.drop_of_length_le this]
+  have hal : a.val < words.length := by scalar_tac
+  have hd := List.drop_eq_getElem_cons (l := words.val) (i := a.val) hal
+  apply Std.WP.spec_bind (Slice.index_usize_spec words a hal)
+  intro v hv
+  have hv' : v = words.val[a.val] := by simpa using hv
+  have lift : (WF v.val n.val → ∀ y ∈ words.val, WF y.val n.val →
+      v.val.take k.val = y.val.take k.val → v.val = y.val) →
+      (do
+        let a1 ← a + 1#usize
+        formal.environment.model.code.systematic_loop words n k a1) ⦃ r => r = true →
+          ∀ x ∈ words.val.drop a.val, WF x.val n.val → ∀ y ∈ words.val, WF y.val n.val →
+            x.val.take k.val = y.val.take k.val → x.val = y.val ⦄ := by
+    intro h
+    apply Std.WP.spec_bind (Pₘ := fun x : Std.Usize => x.val = a.val + 1) (by step*)
+    intro a1 ha1
+    apply Std.WP.spec_mono (systematic_loop_spec words n k a1 hk (by omega))
+    intro r hr ht x hx hw
+    rw [hd, List.mem_cons, ← hv'] at hx
+    rcases hx with hx | hx
+    · subst hx; exact h hw
+    · exact hr ht x (by rw [ha1]; exact hx) hw
+  split
+  next hl =>
+    have hvl : v.val.length = n.val := by
+      have := congrArg UScalar.val hl
+      simpa [alloc.vec.Vec.len_val, alloc.vec.Vec.length] using this
+    apply Std.WP.spec_bind (extended_loop_spec words (alloc.vec.Vec.deref v) n k 0#usize
+      (by simpa [alloc.vec.Vec.length] using hvl) hk (by simp))
+    intro c hc
+    split
+    next hct =>
+      apply lift
+      intro _ y hy hwy ht
+      simpa using hc hct y (by simpa using hy) hwy (by simpa using ht)
+    · simp
+  next hl =>
+    apply lift
+    intro hw
+    exfalso
+    apply hl
+    apply UScalar.eq_of_val_eq
+    simpa [WF] using hw
+termination_by words.length - a.val
+decreasing_by all_goals (simp_all; scalar_tac)
+
+theorem systematic_spec (words : Slice (alloc.vec.Vec (alloc.vec.Vec Std.U8))) (n k : Std.Usize)
+    (hk : k.val ≤ n.val) :
+    formal.environment.model.code.systematic words n k ⦃ b => b = true →
+      Systematic (words.val.map (fun w => w.val)) n.val k.val ⦄ := by
+  unfold formal.environment.model.code.systematic
+  apply Std.WP.spec_mono (systematic_loop_spec words n k 0#usize hk (by simp))
+  intro r hr hb a ha b hb' hwa hwb ht
+  simp only [List.mem_map] at ha hb'
+  obtain ⟨x, hx, rfl⟩ := ha
+  obtain ⟨y, hy, rfl⟩ := hb'
+  exact hr hb x (by simpa using hx) hwa y hy hwb ht
 
 section
 variable {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest) (ci : formal.environment.model.Commitment C T P)

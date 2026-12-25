@@ -40,22 +40,9 @@ theorem valid_eq (total min : Std.U16) :
   · have : ¬ min > 0#u16 := by scalar_tac
     simp [this, h]
 
-/-- Two codewords of the table with the same first `k` shards are equal. -/
-theorem eq_of_take {H C : Type _} (model : formal.environment.model.Model H C) (n k : Nat)
-    (hmds : MDS (table model) n k) (hk : k ≤ n)
-    (w w' : List Shard) (hw : w ∈ table model) (hw' : w' ∈ table model)
-    (hwf : WF w n) (hwf' : WF w' n) (ht : w.take k = w'.take k) : w = w' := by
-  apply hmds w hw w' hw' hwf hwf' (List.range k) List.nodup_range (by simp)
-  intro p hp
-  simp only [List.mem_range] at hp
-  refine ⟨by omega, ?_⟩
-  have a := congrArg (fun l => l[p]?) ht
-  simp only [List.getElem?_take_of_lt hp] at a
-  exact a
-
 /-- Two codewords of the table that both encode `d` at width `sl` are equal. -/
 theorem same_word {H C : Type _} (model : formal.environment.model.Model H C) (n k sl : Nat)
-    (hmds : MDS (table model) n k) (hk : k ≤ n) (hsl : 0 < sl)
+    (hsys : Systematic (table model) n k) (hsl : 0 < sl)
     (w w' : List Shard) (hw : w ∈ table model) (hw' : w' ∈ table model)
     (hwf : WF w n) (hwf' : WF w' n) (d : List Std.U8)
     (he : Encodes w k sl d) (he' : Encodes w' k sl d) : w = w' := by
@@ -63,7 +50,7 @@ theorem same_word {H C : Type _} (model : formal.environment.model.Model H C) (n
     apply flat_inj _ _ sl hsl (fun x hx => he.1 x (List.mem_of_mem_take hx))
       (fun x hx => he'.1 x (List.mem_of_mem_take hx))
     rw [he.2.2.2.2, he'.2.2.2.2]
-  exact eq_of_take model n k hmds hk w w' hw hw' hwf hwf' ht
+  exact hsys w hw w' hw' hwf hwf' ht
 
 theorem exists_of_spec {α : Type _} {m : Result α} {p : α → Prop} (h : m ⦃ p ⦄) :
     ∃ v, m = ok v ∧ p v := by
@@ -79,7 +66,7 @@ theorem index_full (d : alloc.vec.Vec Std.U8) :
 theorem eq_true_of_spec {m : Result Bool} (h : m ⦃ r => r = true ⦄) : m = ok true := by
   cases m <;> simp_all
 
-attribute [local step] mds_spec
+attribute [local step] systematic_spec
 
 theorem decode_commits_canonically_true {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest)
     (ci : formal.environment.model.Commitment C T P)
@@ -109,7 +96,7 @@ theorem decode_commits_canonically_true {H C T P : Type _} (hi : commonware_cryp
   · simp [hval]
   simp only [hval, and_self, decide_true]
   step*
-  have hmds : MDS (table model) total.val min.val := by
+  have hsys : Systematic (table model) total.val min.val := by
     have := b1_post (by assumption)
     have e1 : i.val = total.val := by rw [i_post]; scalar_tac
     have e2 : i1.val = min.val := by rw [i1_post]; scalar_tac
@@ -161,7 +148,7 @@ theorem decode_commits_canonically_true {H C T P : Type _} (hi : commonware_cryp
           exact h w hw hwf (by simpa using henc)
         · exfalso; rw [hcanon] at h
           obtain ⟨w0, hw0, hwf0, htk, hnw⟩ := h
-          have := eq_of_take model total.val min.val hmds (by omega) w w0 hw hw0 hwf hwf0
+          have := hsys w hw w0 hw0 hwf hwf0
             (htk w (by simpa using henc))
           subst this
           exact hnw henc.1
@@ -169,7 +156,7 @@ theorem decode_commits_canonically_true {H C T P : Type _} (hi : commonware_cryp
         obtain ⟨c, chunks'⟩ := p
         obtain ⟨w', hw', hwf', henc', -, -, -, -, hroot'⟩ := hok c chunks' rfl
         rw [hcanon] at henc'
-        have hww := same_word model total.val min.val sl hmds (by omega) hsl0 w w' hw hw' hwf hwf'
+        have hww := same_word model total.val min.val sl hsys hsl0 w w' hw hw' hwf hwf'
           d.val (by simpa using henc) (by simpa using henc')
         subst hww
         obtain ⟨sd, hsd⟩ := slice_of (w.map (hs f)) (by simp [hwf]; scalar_tac)

@@ -130,7 +130,8 @@ theorem binding_spec (bd : Slice Digest → T) (hbd : ∀ s, ci.build model.comm
       ⦃ r => r = false → ∀ j (hj : j < chunks.length),
         Holds f vf root true w (w.map (hs f)) chunks.val[j] ⦄ := by
   unfold formal.claims.terms.binding_broken
-  apply WP.spec_bind (encode_decoded hi ci model f hf bd hbd rt hrt pv hpv total min hval hmds d w
+  apply WP.spec_bind (encode_decoded hi ci model f hf bd hbd rt hrt pv hpv total min hval
+    (hmds.systematic (by omega)) d w
     hw hwf sl hsl hfit henc)
   intro r hr
   rcases hr with hr | ⟨c, ch, hr, hsh, -⟩

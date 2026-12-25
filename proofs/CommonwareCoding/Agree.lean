@@ -125,7 +125,7 @@ too, `collide_with` holds. -/
 theorem collide_with_true (pv : T → Std.U32 → Option P)
     (hpv : ∀ t i, ci.prove model.commitment t i = ok (pv t i))
     (total min : Std.U16) (hval : 0 < min.val ∧ min.val < total.val)
-    (hmds : MDS (table model) total.val min.val) (root : Digest) (d : alloc.vec.Vec Std.U8)
+    (hsys : Systematic (table model) total.val min.val) (root : Digest) (d : alloc.vec.Vec Std.U8)
     (values : Slice Shard) (w : List Shard) (hw : w ∈ table model) (hwf : WF w total.val)
     (sl : Nat) (hsl : sl ≤ 4294967295) (hfit : total.val * sl ≤ Usize.max / 2)
     (henc : Encodes w min.val sl d.val)
@@ -157,7 +157,7 @@ theorem collide_with_true (pv : T → Std.U32 → Option P)
       exact h w hw hwf (by simpa using henc)
     · exfalso; rw [hcanon] at h
       obtain ⟨w0, hw0, hwf0, htk, hnw⟩ := h
-      have := eq_of_take model total.val min.val hmds (by omega) w w0 hw hw0 hwf hwf0
+      have := hsys w hw w0 hw0 hwf hwf0
         (htk w (by simpa using henc))
       subst this
       exact hnw henc.1
@@ -165,7 +165,7 @@ theorem collide_with_true (pv : T → Std.U32 → Option P)
     obtain ⟨c, chunks⟩ := p
     obtain ⟨w', hw', hwf', henc', -, -, hcl, hcj, -⟩ := hok c chunks rfl
     rw [hcanon] at henc'
-    have hww := same_word model total.val min.val sl hmds (by omega) hsl0 w w' hw hw' hwf hwf'
+    have hww := same_word model total.val min.val sl hsys hsl0 w w' hw hw' hwf hwf'
       d.val (by simpa using henc) (by simpa using henc')
     subst hww
     show (do
@@ -266,7 +266,7 @@ codeword. -/
 theorem encode_decoded (pv : T → Std.U32 → Option P)
     (hpv : ∀ t i, ci.prove model.commitment t i = ok (pv t i))
     (total min : Std.U16) (hval : 0 < min.val ∧ min.val < total.val)
-    (hmds : MDS (table model) total.val min.val) (d : alloc.vec.Vec Std.U8)
+    (hsys : Systematic (table model) total.val min.val) (d : alloc.vec.Vec Std.U8)
     (w : List Shard) (hw : w ∈ table model) (hwf : WF w total.val)
     (sl : Nat) (hsl : sl ≤ 4294967295) (hfit : total.val * sl ≤ Usize.max / 2)
     (henc : Encodes w min.val sl d.val) :
@@ -297,7 +297,7 @@ theorem encode_decoded (pv : T → Std.U32 → Option P)
       exact h w hw hwf (by simpa using henc)
     · exfalso; rw [hcanon] at h
       obtain ⟨w0, hw0, hwf0, htk, hnw⟩ := h
-      have := eq_of_take model total.val min.val hmds (by omega) w w0 hw hw0 hwf hwf0
+      have := hsys w hw w0 hw0 hwf hwf0
         (htk w (by simpa using henc))
       subst this
       exact hnw henc.1
@@ -306,7 +306,7 @@ theorem encode_decoded (pv : T → Std.U32 → Option P)
     obtain ⟨c, chunks⟩ := p
     obtain ⟨w', hw', hwf', henc', -, -, hcl, hcj, hroot'⟩ := hok c chunks rfl
     rw [hcanon] at henc'
-    have hww := same_word model total.val min.val sl hmds (by omega) hsl0 w w' hw hw' hwf hwf'
+    have hww := same_word model total.val min.val sl hsys hsl0 w w' hw hw' hwf hwf'
       d.val (by simpa using henc) (by simpa using henc')
     subst hww
     refine ⟨c, chunks, rfl, ?_, fun s hs => (hroot' s hs).1⟩
@@ -320,7 +320,7 @@ theorem encode_decoded (pv : T → Std.U32 → Option P)
 
 end
 
-attribute [local step] mds_spec
+attribute [local step] systematic_spec
 
 theorem checked_digests {P : Type _} (f : Slice Std.U8 → Digest) (lv : P → Std.U32)
     (vf : P → Std.U32 → Digest → Digest → Bool) (total : Std.U16) (root : Digest)
@@ -364,7 +364,7 @@ theorem forged_codeword_fails_true {H C T P : Type _} (hi : commonware_cryptogra
   · simp [hval]
   simp only [hval, and_self, decide_true]
   step*
-  have hmds : MDS (table model) total.val min.val := by
+  have hsys : Systematic (table model) total.val min.val := by
     have := b1_post (by assumption)
     have e1 : i.val = total.val := by rw [i_post]; scalar_tac
     have e2 : i1.val = min.val := by rw [i1_post]; scalar_tac
@@ -398,7 +398,7 @@ theorem forged_codeword_fails_true {H C T P : Type _} (hi : commonware_cryptogra
     | Ok d =>
       obtain ⟨w, hw, hwf, sl, hsl, hfit, henc, hroot⟩ := hr d rfl
       simp only []
-      exact collide_with_true hi ci model f hf bd hbd rt hrt pv hpv total min hval hmds _ d values w
+      exact collide_with_true hi ci model f hf bd hbd rt hrt pv hpv total min hval hsys _ d values w
         hw hwf sl hsl hfit henc hroot hvroot hvl
 
 theorem decodes_agree_true {H C T P : Type _} (hi : commonware_cryptography.formal.environment.Hash H Shard Digest)
@@ -430,7 +430,7 @@ theorem decodes_agree_true {H C T P : Type _} (hi : commonware_cryptography.form
   · simp [hval]
   simp only [hval, and_self, decide_true]
   step*
-  have hmds : MDS (table model) total.val min.val := by
+  have hsys : Systematic (table model) total.val min.val := by
     have := b2_post (by assumption)
     have e1 : i.val = total.val := by rw [i_post]; scalar_tac
     have e2 : i1.val = min.val := by rw [i1_post]; scalar_tac
@@ -469,7 +469,7 @@ theorem decodes_agree_true {H C T P : Type _} (hi : commonware_cryptography.form
   step*
   unfold formal.claims.terms.collide formal.claims.terms.unopened
   apply WP.spec_bind (Pₘ := fun _ => True)
-  · apply WP.spec_bind (encode_decoded hi ci model f hf bd hbd rt hrt pv hpv total min hval hmds x w1
+  · apply WP.spec_bind (encode_decoded hi ci model f hf bd hbd rt hrt pv hpv total min hval hsys x w1
       hw1 hwf1 sl1 hsl1 hfit1 henc1)
     intro r _
     rcases r with p | e
@@ -479,7 +479,7 @@ theorem decodes_agree_true {H C T P : Type _} (hi : commonware_cryptography.form
   by_cases hbx : bx = true
   · simp [hbx]
   rw [if_neg hbx]
-  apply WP.spec_bind (encode_decoded hi ci model f hf bd hbd rt hrt pv hpv total min hval hmds y w2
+  apply WP.spec_bind (encode_decoded hi ci model f hf bd hbd rt hrt pv hpv total min hval hsys y w2
     hw2 hwf2 sl2 hsl2 hfit2 henc2)
   intro e2 he2
   rcases he2 with he2 | ⟨c2, ch2, he2, hsh2, -⟩
@@ -489,7 +489,7 @@ theorem decodes_agree_true {H C T P : Type _} (hi : commonware_cryptography.form
   apply WP.spec_bind (shards_of_spec (alloc.vec.Vec.deref ch2))
   intro sh hsh
   have hshw : sh.val = w2 := by rw [hsh, ← hsh2]; simp
-  apply collide_with_true hi ci model f hf bd hbd rt hrt pv hpv total min hval hmds root x
+  apply collide_with_true hi ci model f hf bd hbd rt hrt pv hpv total min hval hsys root x
     (alloc.vec.Vec.deref sh) w1 hw1 hwf1 sl1 hsl1 hfit1 henc1 hroot1 ?_ (by simp [hshw, hwf2])
   intro sd hsd
   apply hroot2; simpa [hshw] using hsd
