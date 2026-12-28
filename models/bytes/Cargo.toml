@@ -1,0 +1,17 @@
+[package]
+name = "bytes"
+version = "1.12.1"
+edition = "2018"
+publish = false
+description = "Model of bytes: safe Rust with the paths and signatures of the crate"
+
+# The versions of the crate whose API and behavior this model follows.
+[package.metadata.model]
+versions = ">=1.12.1, <2"
+features = ["std"]
+assumptions = [
+  "Allocation does not fail.",
+  "The capacity of a buffer and whether buffers share memory are not observable.",
+]
+
+[workspace]

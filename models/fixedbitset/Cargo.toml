@@ -1,0 +1,12 @@
+[package]
+name = "fixedbitset"
+version = "0.5.7"
+edition = "2021"
+publish = false
+description = "Model of fixedbitset: safe Rust with the paths and signatures of the crate"
+
+[package.metadata.model]
+versions = ">=0.5.7, <0.6"
+features = []
+
+[workspace]
