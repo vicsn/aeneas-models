@@ -13,5 +13,7 @@ fixedbitset-model = { package = "fixedbitset", path = "../models/fixedbitset" }
 num-traits = "=0.2.19"
 num-traits-model = { package = "num-traits", path = "../models/num-traits" }
 proptest = "1"
+zeroize = "=1.9.0"
+zeroize-model = { package = "zeroize", path = "../models/zeroize" }
 
 [workspace]
