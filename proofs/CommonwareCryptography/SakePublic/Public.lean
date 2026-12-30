@@ -73,7 +73,7 @@ def byte0 {α : Type} [Inhabited α] (a : Std.Array α 1#usize) : α := a.val.ge
 
 /-- The key exchange draws the 32 bytes of its secret, whatever they are, and nothing else. -/
 theorem draw_secret (secret : Std.Array Std.U8 32#usize) :
-    x25519_dalek.x25519.EphemeralSecret.random_from_rng
+    x25519.EphemeralSecret.random_from_rng
       (rand_core.CryptoRngRNever.Blanket Draws.Insts.Rand_coreTryCryptoRngNever) (some secret) =
     Result.ok (secret, none) := by
   have h : (Array.repeat 32#usize 0#u8).to_slice.len = secret.to_slice.len := by
@@ -82,7 +82,7 @@ theorem draw_secret (secret : Std.Array Std.U8 32#usize) :
     apply Std.Array.ext
     rw [Array.from_slice_val _ _ (by simp)]
     simp [Array.to_slice]
-  simp [x25519_dalek.x25519.EphemeralSecret.random_from_rng, Array.to_slice_mut,
+  simp [x25519.EphemeralSecret.random_from_rng, Array.to_slice_mut,
     rand_core.CryptoRngRNever.Blanket, rand_core.Rng.Blanket, rand_core.Rng.Blanket.fill_bytes,
     Draws.Insts.Rand_coreTryCryptoRngNever, Draws.Insts.Rand_coreTryRngNever,
     Draws.Insts.Rand_coreTryRngNever.try_fill_bytes, core.option.Option.take,
@@ -106,8 +106,8 @@ theorem append_pair {ext : Externals}
   simp [handshake.sake.lawful.environment.harness.same_summary, hf]
 
 theorem listen_accepts_only_true : law% commonware_cryptography.handshake.sake.lawful.laws.listen_accepts_only := by
-  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
-  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
+  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
   choose f0 hf0 using h0
   choose f1 hf1 using h1
   choose f2 hf2 using @h2
@@ -117,14 +117,12 @@ theorem listen_accepts_only_true : law% commonware_cryptography.handshake.sake.l
   choose f6 hf6 using h6
   choose f7 hf7 using h7
   choose f8 hf8 using h8
-  choose f9 hf9 using @h9
-  choose f10 hf10 using h10
-  choose f11 c11 hf11 using @append_pair ext @h11
-  choose f12 hf12 using @h12
-  choose f13 hf13 using @h13
+  choose f9 hf9 using h9
+  choose f10 c10 hf10 using @append_pair ext @h10
+  choose f11 hf11 using @h11
+  choose f12 hf12 using h12
+  choose f13 hf13 using h13
   choose f14 hf14 using h14
-  choose f15 hf15 using h15
-  choose f16 hf16 using h16
   simp [handshake.sake.lawful.laws.listen_accepts_only,
     handshake.sake.lawful.environment.harness.public_context,
     handshake.sake.lawful.environment.harness.names,
@@ -177,7 +175,7 @@ theorem listen_accepts_only_true : law% commonware_cryptography.handshake.sake.l
     Draws.new, draw_secret,
     handshake.sake.lawful.laws.terms.within, handshake.sake.lawful.laws.terms.signs_as,
     handshake.sake.lawful.environment.harness.syn, handshake.sake.protocol.listen_start,
-    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16]
+    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14]
   obtain ⟨⟨ns, now, start, stop, version, loc, remote, local_name, peer_name⟩, ⟨time, epk, sig⟩⟩ := input
   cases version <;> rcases hm : f7 _ with _ | modes <;>
     by_cases hs : start.val ≤ time.val <;> by_cases ht : time.val < stop.val <;>
@@ -188,8 +186,8 @@ theorem listen_accepts_only_true : law% commonware_cryptography.handshake.sake.l
     (try cases f0 _ _) <;> simp [hs, ht, hb] <;> (try split_ifs) <;> simp [hs, ht, hb]
 
 theorem listen_draws_after_verifying_true : law% commonware_cryptography.handshake.sake.lawful.laws.listen_draws_after_verifying := by
-  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
-  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
+  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
   choose f0 hf0 using h0
   choose f1 hf1 using h1
   choose f2 hf2 using @h2
@@ -199,14 +197,12 @@ theorem listen_draws_after_verifying_true : law% commonware_cryptography.handsha
   choose f6 hf6 using h6
   choose f7 hf7 using h7
   choose f8 hf8 using h8
-  choose f9 hf9 using @h9
-  choose f10 hf10 using h10
-  choose f11 c11 hf11 using @append_pair ext @h11
-  choose f12 hf12 using @h12
-  choose f13 hf13 using @h13
+  choose f9 hf9 using h9
+  choose f10 c10 hf10 using @append_pair ext @h10
+  choose f11 hf11 using @h11
+  choose f12 hf12 using h12
+  choose f13 hf13 using h13
   choose f14 hf14 using h14
-  choose f15 hf15 using h15
-  choose f16 hf16 using h16
   simp [handshake.sake.lawful.laws.listen_draws_after_verifying,
     handshake.sake.lawful.environment.harness.public_context,
     handshake.sake.lawful.environment.harness.names,
@@ -262,7 +258,7 @@ theorem listen_draws_after_verifying_true : law% commonware_cryptography.handsha
     handshake.sake.lawful.environment.harness.rejects_syn,
     handshake.sake.lawful.environment.harness.rejected_alike,
     handshake.sake.lawful.environment.harness.syn, handshake.sake.protocol.listen_start,
-    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16]
+    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14]
   obtain ⟨⟨ns, now, start, stop, version, loc, remote, local_name, peer_name⟩, ⟨time, epk, sig⟩⟩ := input
   cases version <;> rcases hm : f7 _ with _ | modes <;>
     by_cases hs : start.val ≤ time.val <;> by_cases ht : time.val < stop.val <;>
@@ -273,8 +269,8 @@ theorem listen_draws_after_verifying_true : law% commonware_cryptography.handsha
     (try cases f0 _ _) <;> simp [hs, ht, hb] <;> (try split_ifs) <;> simp [hs, ht, hb]
 
 theorem dial_accepts_only_true : law% commonware_cryptography.handshake.sake.lawful.laws.dial_accepts_only := by
-  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
-  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
+  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
   choose f0 hf0 using h0
   choose f1 hf1 using h1
   choose f2 hf2 using @h2
@@ -284,14 +280,12 @@ theorem dial_accepts_only_true : law% commonware_cryptography.handshake.sake.law
   choose f6 hf6 using h6
   choose f7 hf7 using h7
   choose f8 hf8 using h8
-  choose f9 hf9 using @h9
-  choose f10 hf10 using h10
-  choose f11 c11 hf11 using @append_pair ext @h11
-  choose f12 hf12 using @h12
-  choose f13 hf13 using @h13
+  choose f9 hf9 using h9
+  choose f10 c10 hf10 using @append_pair ext @h10
+  choose f11 hf11 using @h11
+  choose f12 hf12 using h12
+  choose f13 hf13 using h13
   choose f14 hf14 using h14
-  choose f15 hf15 using h15
-  choose f16 hf16 using h16
   simp [handshake.sake.lawful.laws.dial_accepts_only,
     handshake.sake.lawful.environment.harness.public_context,
     handshake.sake.lawful.environment.harness.names,
@@ -347,7 +341,7 @@ theorem dial_accepts_only_true : law% commonware_cryptography.handshake.sake.law
     handshake.sake.lawful.laws.terms.within, handshake.sake.lawful.laws.terms.signs_as,
     handshake.sake.lawful.environment.harness.syn_ack, handshake.sake.protocol.dial_start,
     handshake.sake.protocol.dial_end,
-    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16]
+    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14]
   obtain ⟨⟨ns, now, start, stop, version, loc, remote, local_name, peer_name⟩, ⟨time, epk, sig, conf⟩⟩ := input
   cases version <;> rcases hm : f7 _ with _ | modes <;>
     by_cases hs : start.val ≤ time.val <;> by_cases ht : time.val < stop.val <;>
@@ -358,8 +352,8 @@ theorem dial_accepts_only_true : law% commonware_cryptography.handshake.sake.law
     (try cases f0 _ _) <;> simp [hs, ht, hb] <;> (try split_ifs) <;> simp [hs, ht, hb]
 
 theorem dial_start_matches_rules_true : law% commonware_cryptography.handshake.sake.lawful.laws.dial_start_matches_rules := by
-  intro ext peer h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
-  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
+  intro ext peer h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
   choose f0 hf0 using h0
   choose f1 hf1 using h1
   choose f2 hf2 using @h2
@@ -369,14 +363,12 @@ theorem dial_start_matches_rules_true : law% commonware_cryptography.handshake.s
   choose f6 hf6 using h6
   choose f7 hf7 using h7
   choose f8 hf8 using h8
-  choose f9 hf9 using @h9
-  choose f10 hf10 using h10
-  choose f11 c11 hf11 using @append_pair ext @h11
-  choose f12 hf12 using @h12
-  choose f13 hf13 using @h13
+  choose f9 hf9 using h9
+  choose f10 c10 hf10 using @append_pair ext @h10
+  choose f11 hf11 using @h11
+  choose f12 hf12 using h12
+  choose f13 hf13 using h13
   choose f14 hf14 using h14
-  choose f15 hf15 using h15
-  choose f16 hf16 using h16
   simp [handshake.sake.lawful.laws.dial_start_matches_rules,
     handshake.sake.lawful.environment.harness.public_context,
     handshake.sake.lawful.environment.harness.names,
@@ -443,17 +435,17 @@ theorem dial_start_matches_rules_true : law% commonware_cryptography.handshake.s
     Draws.new, draw_secret,
     handshake.sake.protocol.dial_start,
     handshake.sake.lawful.environment.rules.dial_start,
-    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16,
-    same_summary_refl f10 hf10]
+    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14,
+    same_summary_refl f9 hf9]
   obtain ⟨ns, now, start, stop, version, loc, remote, local_name, peer_name⟩ := peer
   cases version <;> rcases hm : f7 _ with _ | modes <;>
-    simp [hm, Array.to_slice_mut, same_summary_refl f10 hf10,
+    simp [hm, Array.to_slice_mut, same_summary_refl f9 hf9,
       core.array.Array.index, core.ops.index.IndexSlice,
       core.slice.index.SliceIndexRangeFullSlice, core.slice.index.SliceIndexRangeFullSlice.index]
 
 theorem listen_start_matches_rules_true : law% commonware_cryptography.handshake.sake.lawful.laws.listen_start_matches_rules := by
-  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
-  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
+  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
   choose f0 hf0 using h0
   choose f1 hf1 using h1
   choose f2 hf2 using @h2
@@ -463,14 +455,12 @@ theorem listen_start_matches_rules_true : law% commonware_cryptography.handshake
   choose f6 hf6 using h6
   choose f7 hf7 using h7
   choose f8 hf8 using h8
-  choose f9 hf9 using @h9
-  choose f10 hf10 using h10
-  choose f11 c11 hf11 using @append_pair ext @h11
-  choose f12 hf12 using @h12
-  choose f13 hf13 using @h13
+  choose f9 hf9 using h9
+  choose f10 c10 hf10 using @append_pair ext @h10
+  choose f11 hf11 using @h11
+  choose f12 hf12 using h12
+  choose f13 hf13 using h13
   choose f14 hf14 using h14
-  choose f15 hf15 using h15
-  choose f16 hf16 using h16
   simp [handshake.sake.lawful.laws.listen_start_matches_rules,
     handshake.sake.lawful.environment.harness.public_context,
     handshake.sake.lawful.environment.harness.names,
@@ -548,20 +538,20 @@ theorem listen_start_matches_rules_true : law% commonware_cryptography.handshake
     Draws.new, draw_secret,
     handshake.sake.protocol.listen_start,
     handshake.sake.lawful.environment.rules.listen_start,
-    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16,
-    same_summary_refl f10 hf10]
+    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14,
+    same_summary_refl f9 hf9]
   obtain ⟨⟨ns, now, start, stop, version, loc, remote, local_name, peer_name⟩, ⟨time, epk, sig⟩⟩ := input
   cases version <;> rcases hm : f7 _ with _ | modes <;>
     by_cases hs : start.val ≤ time.val <;> by_cases ht : time.val < stop.val <;>
     by_cases hb : byte0 sig = remote <;>
-    simp [hm, hs, ht, hb, Array.to_slice_mut, same_summary_refl f10 hf10,
+    simp [hm, hs, ht, hb, Array.to_slice_mut, same_summary_refl f9 hf9,
       core.array.Array.index, core.ops.index.IndexSlice,
       core.slice.index.SliceIndexRangeFullSlice, core.slice.index.SliceIndexRangeFullSlice.index] <;>
-    (try cases f0 _ _) <;> (try simp_all [hs, ht, hb, same_summary_refl f10 hf10]) <;> (try split_ifs) <;> (try simp_all [hs, ht, hb, same_summary_refl f10 hf10])
+    (try cases f0 _ _) <;> (try simp_all [hs, ht, hb, same_summary_refl f9 hf9]) <;> (try split_ifs) <;> (try simp_all [hs, ht, hb, same_summary_refl f9 hf9])
 
 theorem dial_end_matches_rules_true : law% commonware_cryptography.handshake.sake.lawful.laws.dial_end_matches_rules := by
-  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
-  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
+  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
   choose f0 hf0 using h0
   choose f1 hf1 using h1
   choose f2 hf2 using @h2
@@ -571,14 +561,12 @@ theorem dial_end_matches_rules_true : law% commonware_cryptography.handshake.sak
   choose f6 hf6 using h6
   choose f7 hf7 using h7
   choose f8 hf8 using h8
-  choose f9 hf9 using @h9
-  choose f10 hf10 using h10
-  choose f11 c11 hf11 using @append_pair ext @h11
-  choose f12 hf12 using @h12
-  choose f13 hf13 using @h13
+  choose f9 hf9 using h9
+  choose f10 c10 hf10 using @append_pair ext @h10
+  choose f11 hf11 using @h11
+  choose f12 hf12 using h12
+  choose f13 hf13 using h13
   choose f14 hf14 using h14
-  choose f15 hf15 using h15
-  choose f16 hf16 using h16
   simp [handshake.sake.lawful.laws.dial_end_matches_rules,
     handshake.sake.lawful.environment.harness.public_context,
     handshake.sake.lawful.environment.harness.names,
@@ -658,20 +646,20 @@ theorem dial_end_matches_rules_true : law% commonware_cryptography.handshake.sak
     handshake.sake.protocol.dial_start, handshake.sake.protocol.dial_end,
     handshake.sake.lawful.environment.rules.dial_start,
     handshake.sake.lawful.environment.rules.dial_end,
-    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16,
-    same_summary_refl f10 hf10]
+    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14,
+    same_summary_refl f9 hf9]
   obtain ⟨⟨ns, now, start, stop, version, loc, remote, local_name, peer_name⟩, ⟨time, epk, sig, conf⟩⟩ := input
   cases version <;> rcases hm : f7 _ with _ | modes <;>
     by_cases hs : start.val ≤ time.val <;> by_cases ht : time.val < stop.val <;>
     by_cases hb : byte0 sig = remote <;>
-    simp [hm, hs, ht, hb, Array.to_slice_mut, same_summary_refl f10 hf10,
+    simp [hm, hs, ht, hb, Array.to_slice_mut, same_summary_refl f9 hf9,
       core.array.Array.index, core.ops.index.IndexSlice,
       core.slice.index.SliceIndexRangeFullSlice, core.slice.index.SliceIndexRangeFullSlice.index] <;>
-    (try cases f0 _ _) <;> (try simp_all [hs, ht, hb, same_summary_refl f10 hf10]) <;> (try split_ifs) <;> (try simp_all [hs, ht, hb, same_summary_refl f10 hf10])
+    (try cases f0 _ _) <;> (try simp_all [hs, ht, hb, same_summary_refl f9 hf9]) <;> (try split_ifs) <;> (try simp_all [hs, ht, hb, same_summary_refl f9 hf9])
 
 theorem listen_end_matches_rules_true : law% commonware_cryptography.handshake.sake.lawful.laws.listen_end_matches_rules := by
-  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
-  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
+  intro ext input h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+  simp only [← LawfulCheck.exists_ok_iff_spec] at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
   choose f0 hf0 using h0
   choose f1 hf1 using h1
   choose f2 hf2 using @h2
@@ -681,14 +669,12 @@ theorem listen_end_matches_rules_true : law% commonware_cryptography.handshake.s
   choose f6 hf6 using h6
   choose f7 hf7 using h7
   choose f8 hf8 using h8
-  choose f9 hf9 using @h9
-  choose f10 hf10 using h10
-  choose f11 c11 hf11 using @append_pair ext @h11
-  choose f12 hf12 using @h12
-  choose f13 hf13 using @h13
+  choose f9 hf9 using h9
+  choose f10 c10 hf10 using @append_pair ext @h10
+  choose f11 hf11 using @h11
+  choose f12 hf12 using h12
+  choose f13 hf13 using h13
   choose f14 hf14 using h14
-  choose f15 hf15 using h15
-  choose f16 hf16 using h16
   simp [handshake.sake.lawful.laws.listen_end_matches_rules,
     handshake.sake.lawful.environment.harness.public_context,
     handshake.sake.lawful.environment.harness.same_transcript,
@@ -725,11 +711,11 @@ theorem listen_end_matches_rules_true : law% commonware_cryptography.handshake.s
     transcript.Summary.Insts.CoreCmpPartialEqSummary,
     handshake.sake.protocol.listen_end,
     handshake.sake.lawful.environment.rules.listen_end,
-    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14, hf15, hf16,
-    same_summary_refl f10 hf10]
+    hf0, hf1, hf2, hf3, hf4, hf5, hf6, hf7, hf8, hf9, hf10, hf11, hf12, hf13, hf14,
+    same_summary_refl f9 hf9]
   obtain ⟨⟨ns, now, start, stop, version, loc, remote, local_name, peer_name⟩, conf⟩ := input
   cases version <;> rcases hm : f7 _ with _ | modes <;>
-    simp [hm, Array.to_slice_mut, same_summary_refl f10 hf10] <;>
-    split_ifs <;> simp_all [same_summary_refl f10 hf10]
+    simp [hm, Array.to_slice_mut, same_summary_refl f9 hf9] <;>
+    split_ifs <;> simp_all [same_summary_refl f9 hf9]
 
 end sake_public
