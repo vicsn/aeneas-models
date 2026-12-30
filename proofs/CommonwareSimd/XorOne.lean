@@ -302,34 +302,51 @@ private theorem ternary_loop_eq (val : Std.U32) (a a1 a2 : Array Std.U32 16#usiz
           simp [hjb, hlt_iff, hinv j hj]
       exact hinv1
 
+/-- `EmulatedScalar` evaluates `XorOne` to `input.value ^^^ 1#u32`. -/
+theorem scalar_run_spec (input : lawful.laws.inputs.XorOneConsistent) :
+    lawful.laws.terms.XorOne.run_portable
+      emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816
+      input.value () ⦃ r => r = input.value ^^^ 1#u32 ⦄ := by
+  have hxor :
+      emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_xor
+        () (Array.repeat 2#usize input.value) (Array.repeat 2#usize 1#u32)
+      ⦃ v => v[0]! = input.value ^^^ 1#u32 ⦄ := by
+    unfold emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_xor
+    apply from_fn_lane0 _ _ _ (by decide)
+    intro i hi
+    dsimp only [emulated.scalar.SimdEmulatedScalarArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_xor.closure.Insts.CoreOpsFunctionFnMutTupleUsizeU32]
+    unfold emulated.scalar.SimdEmulatedScalarArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_xor.closure.Insts.CoreOpsFunctionFnMutTupleUsizeU32.call_mut
+    step*
+    refine ⟨?_, rfl⟩
+    apply u32_eq_of_bv
+    simp only [i2_post1, i_post, i1_post, Array.repeat_val, List.getElem_replicate, UScalar.bv_xor]
+  obtain ⟨v, hv, hv0⟩ := returns_of_spec hxor
+  unfold lawful.laws.terms.XorOne.run_portable
+  dsimp only [emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816]
+  unfold emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_splat
+  rw [ok_bind, ok_bind, hv, ok_bind]
+  unfold emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_store
+    emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.U32_LANES
+  exact store_lane0 v (input.value ^^^ 1#u32) (by decide) (by decide) hv0
+
+/-- `xor_one_run` returns `ok (input.value ^^^ 1#u32)`. -/
+theorem xor_one_run_eq (input : lawful.laws.inputs.XorOneConsistent) :
+    lawful.laws.terms.xor_one_run input = ok (input.value ^^^ 1#u32) := by
+  obtain ⟨_, h, rfl⟩ := returns_of_spec (scalar_run_spec input)
+  unfold lawful.laws.terms.xor_one_run
+  exact h
+
+/-- `xor_one_functional_contract` returns `ok true`. -/
+theorem xor_one_functional_contract_true (input : lawful.laws.inputs.XorOneConsistent) :
+    lawful.laws.xor_one_functional_contract input = ok true := by
+  unfold lawful.laws.xor_one_functional_contract
+    lawful.laws.terms.xor_one_domain lawful.laws.terms.xor_one_allows
+  simp [xor_one_run_eq input, lift]
+
 /-- All five backends evaluate `XorOne` to `val ^^^ 1#u32`. -/
 theorem xor_one_consistent_true (input : lawful.laws.inputs.XorOneConsistent) :
     lawful.laws.xor_one_consistent input = ok true := by
-  have hscalar :
-      lawful.laws.terms.XorOne.run_portable
-        emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816
-        input.value () ⦃ r => r = input.value ^^^ 1#u32 ⦄ := by
-    have hxor :
-        emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_xor
-          () (Array.repeat 2#usize input.value) (Array.repeat 2#usize 1#u32)
-        ⦃ v => v[0]! = input.value ^^^ 1#u32 ⦄ := by
-      unfold emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_xor
-      apply from_fn_lane0 _ _ _ (by decide)
-      intro i hi
-      dsimp only [emulated.scalar.SimdEmulatedScalarArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_xor.closure.Insts.CoreOpsFunctionFnMutTupleUsizeU32]
-      unfold emulated.scalar.SimdEmulatedScalarArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_xor.closure.Insts.CoreOpsFunctionFnMutTupleUsizeU32.call_mut
-      step*
-      refine ⟨?_, rfl⟩
-      apply u32_eq_of_bv
-      simp only [i2_post1, i_post, i1_post, Array.repeat_val, List.getElem_replicate, UScalar.bv_xor]
-    obtain ⟨v, hv, hv0⟩ := returns_of_spec hxor
-    unfold lawful.laws.terms.XorOne.run_portable
-    dsimp only [emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816]
-    unfold emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_splat
-    rw [ok_bind, ok_bind, hv, ok_bind]
-    unfold emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.u32_store
-      emulated.scalar.EmulatedScalar.Insts.Commonware_simdCoreSimdArrayU324ArrayU88ArrayU164ArrayU322ArrayU641ArrayU816.U32_LANES
-    exact store_lane0 v (input.value ^^^ 1#u32) (by decide) (by decide) hv0
+  have hscalar := scalar_run_spec input
   have hx86v3 :
       lawful.laws.terms.XorOne.run_portable
         emulated.x86_v3.EmulatedX86V3.Insts.Commonware_simdCoreSimdArrayU324ArrayU832ArrayU1616ArrayU328ArrayU644ArrayU816

@@ -112,6 +112,7 @@ theorem sequential_fold_is_fold_tree_true
   simp only [List.take_length] at hs
   simp only [List.drop_zero] at hloop
   unfold lawful.laws.sequential_fold_is_fold_tree
+    lawful.laws.terms.fold_domain lawful.laws.terms.fold_run lawful.laws.terms.fold_allows
     Sequential.Insts.Commonware_parallelStrategy.fold lawful.laws.terms.is_fold_tree
   simp [core.slice.Slice.iter, P.Insts.CoreOpsFunctionFnTupleTerm.call,
     Strategy.fold.closure.Insts.CoreOpsFunctionFnTupleTuple.call,
