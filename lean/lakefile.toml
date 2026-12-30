@@ -1,0 +1,9 @@
+name = "Commonware"
+version = "0.1.0"
+defaultTargets = ["Commonware"]
+
+# Every module under Commonware/ is part of the library. There is no root
+# Commonware.lean file and no dependency besides Lean itself.
+[[lean_lib]]
+name = "Commonware"
+globs = ["Commonware.+"]

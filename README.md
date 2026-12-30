@@ -15,6 +15,21 @@ A model is trusted: a proof about code that calls `bytes` holds of the real `byt
 model behaves like it. Each model states what it assumes, and differential tests check it against
 the real crate on random inputs.
 
+## Lean storage model
+
+`lean/` is a Lake dependency for the Commonware storage laws. Its `Commonware/`
+tree is the unmodified `verification/lean/Commonware/` from
+[Commonware PR 6129](https://github.com/commonwarexyz/monorepo/tree/24a8aa7e81a4878b21e3f507303ea25c76524c10/verification/lean).
+The Lake configuration builds the library with cargo lawful's Lean toolchain.
+Audit the runtime and storage semantics and the fidelity of the PR's MIR extraction.
+
+`proofs/CommonwareStorageCreation/` binds the extracted Rust laws to the model.
+`Creation.lean` supplies observations from a fresh Metadata store. `Closure.lean`
+supplies disk operations for crash closure. `Headlines.lean` checks the PR's
+headline axioms and proves the Rust postconditions. Run
+`cargo lawful check -p commonware-storage --part creation` in the sibling monorepo
+with the matching checker and law bindings.
+
 ## Models
 
 | Model | Versions | Features | Items |
