@@ -23,3 +23,15 @@ theorem commonware_simd.lawful.laws.terms.contract_dispatch_xor_one.holds :
 @[step] theorem commonware_simd.lawful.laws.terms.contract_dispatch_xor_one.spec :
     contract_spec% commonware_simd.lawful.laws.terms.contract_dispatch_xor_one := by
   contract_spec_of commonware_simd.lawful.laws.terms.contract_dispatch_xor_one.holds
+
+set_option maxHeartbeats 1000000 in
+theorem commonware_simd.lawful.laws.terms.contract_xor_one.holds :
+    law% commonware_simd.lawful.laws.terms.contract_xor_one := by
+  intro input
+  unfold lawful.laws.terms.contract_xor_one
+    lawful.laws.terms.xor_one_domain lawful.laws.terms.xor_one_allows
+  simp [simd_xor_one.xor_one_run_eq input, lift]
+
+@[step] theorem commonware_simd.lawful.laws.terms.contract_xor_one.spec :
+    contract_spec% commonware_simd.lawful.laws.terms.contract_xor_one := by
+  contract_spec_of commonware_simd.lawful.laws.terms.contract_xor_one.holds

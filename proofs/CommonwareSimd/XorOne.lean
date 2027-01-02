@@ -340,6 +340,7 @@ theorem xor_one_run_eq (input : lawful.laws.inputs.XorOneConsistent) :
 theorem xor_one_functional_contract_true (input : lawful.laws.inputs.XorOneConsistent) :
     lawful.laws.xor_one_functional_contract input = ok true := by
   unfold lawful.laws.xor_one_functional_contract
+    lawful.laws.terms.contract_xor_one
     lawful.laws.terms.xor_one_domain lawful.laws.terms.xor_one_allows
   simp [xor_one_run_eq input, lift]
 
